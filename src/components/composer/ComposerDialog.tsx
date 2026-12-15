@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { format } from '@/lib/dates';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -9,6 +9,9 @@ import {
   ChevronDown,
   Clock,
   Hash,
+  Link2,
+  Camera,
+  Type,
   ImagePlus,
   Images,
   FileText,
@@ -48,8 +51,13 @@ import type { ComposerOptions } from './ComposerContext';
 import { useCurrentWorkspace } from '@/contexts/WorkspaceContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useMemberNames } from '@/hooks/useTeam';
+import { parseHashtags, useHashtagGroups, useShortenLinks } from '@/hooks/useContentTools';
+import { StockPhotoPicker } from './StockPhotoPicker';
 
 type ScheduleMode = 'queue' | 'now' | 'custom';
+
+/** Carousels: up to 10 images. A video is always on its own. */
+const MAX_MEDIA = 10;
 
 const CHAR_LIMITS: Partial<Record<Platform, number>> = {
   instagram: 2200,
@@ -82,11 +90,20 @@ export function ComposerDialog({
   const [caption, setCaption] = useState(editing?.caption ?? options.initialCaption ?? '');
   const [hashtags, setHashtags] = useState((editing?.hashtags ?? []).join(', '));
   const [selected, setSelected] = useState<Platform[]>(editing?.platformPosts.map((pp) => pp.platform) ?? []);
-  const [media, setMedia] = useState<ComposerMedia | null>(
-    () => {
-      const asset = editing?.media ?? options.initialMedia;
-      return asset ? { kind: 'asset', asset, url: asset.url, type: asset.type } : null;
-    }
+  const [mediaList, setMediaList] = useState<ComposerMedia[]>(() => {
+    const asset = editing?.media ?? options.initialMedia;
+    return asset ? [{ kind: 'asset', asset, url: asset.url, type: asset.type }] : [];
+  });
+  const media = mediaList[0] ?? null;
+  const [extrasLoaded, setExtrasLoaded] = useState(!editing?.extraMediaIds?.length);
+  const [stockOpen, setStockOpen] = useState(false);
+  // Text written for one channel only (replaces the main caption there).
+  const [customText, setCustomText] = useState<Partial<Record<Platform, string>>>(() =>
+    Object.fromEntries(
+      (editing?.platformPosts ?? [])
+        .filter((pp) => typeof pp.metadata?.custom_caption === 'string')
+        .map((pp) => [pp.platform, pp.metadata!.custom_caption as string])
+    )
   );
   const [platformMetadata, setPlatformMetadata] = useState<Record<string, unknown>>(() =>
     Object.fromEntries((editing?.platformPosts ?? []).map((pp) => [pp.platform, pp.metadata ?? {}]))
@@ -133,6 +150,55 @@ export function ComposerDialog({
   const activePreview = previewPlatform && selected.includes(previewPlatform) ? previewPlatform : selected[0] ?? null;
   const fullText = `${caption}${hashtagList.length ? ` ${hashtagList.join(' ')}` : ''}`;
   const busy = savePost.isPending || uploadMedia.isPending;
+  const { data: hashtagGroups } = useHashtagGroups();
+  const shortenLinks = useShortenLinks();
+  const textFor = (p: Platform) => customText[p] ?? caption;
+  const fullTextFor = (p: Platform) => `${textFor(p)}${hashtagList.length ? ` ${hashtagList.join(' ')}` : ''}`;
+  const igFormat = (platformMetadata.instagram as MetaMetadata | undefined)?.ig_format ?? 'feed';
+
+  // Editing a carousel: bring back the other images once the library is loaded.
+  useEffect(() => {
+    if (extrasLoaded || !library || !editing) return;
+    const extras = editing.extraMediaIds
+      .map((id) => library.find((a) => a.id === id))
+      .filter((a): a is MediaAsset => !!a)
+      .map((asset) => ({ kind: 'asset' as const, asset, url: asset.url, type: asset.type }));
+    setMediaList((l) => [...l, ...extras]);
+    setExtrasLoaded(true);
+  }, [extrasLoaded, library, editing]);
+
+  /** Images stack up into a carousel; a video replaces everything (and is replaced by an image). */
+  const addMedia = (item: ComposerMedia) =>
+    setMediaList((list) => {
+      if (item.type === 'video' || list.some((m) => m.type === 'video')) return [item];
+      if (list.some((m) => m.kind === 'asset' && item.kind === 'asset' && m.asset.id === item.asset.id)) return list;
+      if (list.length >= MAX_MEDIA) {
+        toast.error(t('Up to {{count}} images per post', { count: MAX_MEDIA }));
+        return list;
+      }
+      return [...list, item];
+    });
+  const canAddMore = !mediaList.some((m) => m.type === 'video') && mediaList.length < MAX_MEDIA;
+
+  const addHashtags = (tags: string[]) => setHashtags((h) => parseHashtags(`${h} ${tags.join(' ')}`).join(' '));
+
+  const onShorten = async () => {
+    try {
+      const main = await shortenLinks.mutateAsync(caption);
+      let count = main.count;
+      setCaption(main.text);
+      for (const [p, text] of Object.entries(customText)) {
+        if (!text) continue;
+        const r = await shortenLinks.mutateAsync(text);
+        count += r.count;
+        setCustomText((c) => ({ ...c, [p]: r.text }));
+      }
+      if (count) toast.success(t('{{count}} link(s) shortened. Clicks are counted in Settings → Short links.', { count }));
+      else toast.info(t('No long link found in your text.'));
+    } catch {
+      toast.error(t('Could not shorten the links'));
+    }
+  };
 
   const toggle = (p: Platform) =>
     setSelected((prev) => (prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p]));
@@ -149,10 +215,11 @@ export function ComposerDialog({
     if (isVideo) {
       const v = document.createElement('video');
       v.preload = 'metadata';
-      v.onloadedmetadata = () => setMedia((m) => (m && m.kind === 'file' && m.file === file ? { ...m, duration: v.duration } : m));
+      v.onloadedmetadata = () =>
+        setMediaList((list) => list.map((m) => (m.kind === 'file' && m.file === file ? { ...m, duration: v.duration } : m)));
       v.src = url;
     }
-    setMedia(next);
+    addMedia(next);
   };
 
   const setMeta = useCallback((platform: string, meta: unknown) => {
@@ -170,7 +237,7 @@ export function ComposerDialog({
     if (selected.length === 0) return t('Select at least one channel');
     for (const p of selected) {
       const limit = CHAR_LIMITS[p];
-      if (limit && fullText.length > limit) return t('{{platform}} allows up to {{limit}} characters', { platform: PLATFORM_CONFIG[p].label, limit });
+      if (limit && fullTextFor(p).length > limit) return t('{{platform}} allows up to {{limit}} characters', { platform: PLATFORM_CONFIG[p].label, limit });
     }
     if (selected.includes('tiktok')) {
       const meta = platformMetadata.tiktok as TikTokMetadata | undefined;
@@ -190,16 +257,19 @@ export function ComposerDialog({
       if (!media) return t('Instagram requires an image or a video');
       const isJpeg =
         media.kind === 'file' ? media.file.type === 'image/jpeg' : /\.jpe?g(\?|$)/i.test(media.url);
-      if (media.type === 'image' && !isJpeg) return t('Instagram only supports JPEG images. Please use a .jpg file.');
+      const allJpeg = mediaList.every(
+        (m) => m.type === 'video' || (m.kind === 'file' ? m.file.type === 'image/jpeg' : /\.jpe?g(\?|$)/i.test(m.url))
+      );
+      if (media.type === 'image' && (!isJpeg || !allJpeg)) return t('Instagram only supports JPEG images. Please use a .jpg file.');
+      if (igFormat === 'story' && mediaList.length > 1) return t('An Instagram Story holds one image or video. Remove the extra images or choose Post.');
     }
     return null;
   };
 
-  const resolveMediaId = async (): Promise<string | null> => {
-    if (!media) return null;
-    if (media.kind === 'asset') return media.asset.id;
-    const asset = await uploadMedia.mutateAsync(media.file);
-    return asset.id;
+  const resolveMediaIds = async (): Promise<string[]> => {
+    const ids: string[] = [];
+    for (const m of mediaList) ids.push(m.kind === 'asset' ? m.asset.id : (await uploadMedia.mutateAsync(m.file)).id);
+    return ids;
   };
 
   const submit = async (kind: 'draft' | 'approval' | ScheduleMode, sentBack = false) => {
@@ -218,14 +288,23 @@ export function ComposerDialog({
       if (scheduledAt.getTime() < Date.now() + 60_000) return toast.error(t('Pick a time in the future'));
     }
     try {
-      const mediaId = await resolveMediaId();
+      const mediaIds = await resolveMediaIds();
+      const metadataWithText = Object.fromEntries(
+        selected.map((p) => {
+          const own = customText[p]?.trim();
+          const base = { ...((platformMetadata[p] as Record<string, unknown>) ?? {}) };
+          delete base.custom_caption;
+          return [p, own ? { ...base, custom_caption: own } : base];
+        })
+      );
       const saved = await savePost.mutateAsync({
         id: editing?.id,
         caption,
         hashtags: hashtagList,
         platforms: selected,
-        mediaId,
-        platformMetadata,
+        mediaId: mediaIds[0] ?? null,
+        extraMediaIds: mediaIds.slice(1),
+        platformMetadata: metadataWithText,
         mode: kind === 'draft' ? 'draft' : kind === 'approval' ? 'approval' : kind === 'now' ? 'now' : 'schedule',
         scheduledAt: scheduledAt?.toISOString(),
         tagIds,
@@ -329,8 +408,7 @@ export function ComposerDialog({
               onDrop={(e) => {
                 e.preventDefault();
                 setDragActive(false);
-                const f = e.dataTransfer.files[0];
-                if (f) handleFile(f);
+                Array.from(e.dataTransfer.files).forEach(handleFile);
               }}
             >
               <textarea
@@ -341,33 +419,41 @@ export function ComposerDialog({
                 autoFocus
               />
               <div className="flex flex-wrap items-end gap-3 px-4 pb-4">
-                {media ? (
-                  <div className="relative h-28 w-28 overflow-hidden rounded-xl border border-border">
-                    {media.kind === 'asset' ? (
-                      <MediaThumb media={media.asset} className="h-full w-full" />
-                    ) : media.type === 'image' ? (
-                      <img src={media.url} alt="" className="h-full w-full object-cover" />
+                {mediaList.map((m, i) => (
+                  <div key={m.kind === 'asset' ? m.asset.id : m.url} className="relative h-28 w-28 overflow-hidden rounded-xl border border-border">
+                    {m.kind === 'asset' ? (
+                      <MediaThumb media={m.asset} className="h-full w-full" />
+                    ) : m.type === 'image' ? (
+                      <img src={m.url} alt="" className="h-full w-full object-cover" />
                     ) : (
-                      <video src={media.url} className="h-full w-full object-cover" muted />
+                      <video src={m.url} className="h-full w-full object-cover" muted />
+                    )}
+                    {mediaList.length > 1 && (
+                      <span className="absolute left-1 top-1 rounded-full bg-black/60 px-1.5 text-[10px] font-semibold text-white">{i + 1}</span>
                     )}
                     <button
-                      onClick={() => setMedia(null)}
+                      onClick={() => setMediaList((l) => l.filter((_, j) => j !== i))}
                       className="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white"
                       aria-label={t('Remove media')}
                     >
                       <X className="h-3 w-3" />
                     </button>
                   </div>
-                ) : (
+                ))}
+                {canAddMore && (
                   <>
                     <label className="flex h-28 w-28 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border text-center text-[11px] text-muted-foreground transition hover:border-foreground/40 hover:text-foreground">
                       <ImagePlus className="h-5 w-5" />
-                      {t('Drag & drop or select a file')}
+                      {mediaList.length ? t('Add an image') : t('Drag & drop or select a file')}
                       <input
                         type="file"
-                        accept="image/*,video/*"
+                        accept={mediaList.length ? 'image/*' : 'image/*,video/*'}
+                        multiple
                         className="hidden"
-                        onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
+                        onChange={(e) => {
+                          Array.from(e.target.files ?? []).forEach(handleFile);
+                          e.target.value = '';
+                        }}
                       />
                     </label>
                     {(library?.length ?? 0) > 0 && (
@@ -379,26 +465,39 @@ export function ComposerDialog({
                         <PopoverContent align="start" className="w-80 rounded-2xl p-3">
                           <p className="mb-2 text-xs font-semibold text-muted-foreground">{t('Media library')}</p>
                           <div className="grid max-h-64 grid-cols-3 gap-2 overflow-y-auto">
-                            {library!.map((asset) => (
-                              <button
-                                key={asset.id}
-                                onClick={() => setMedia({ kind: 'asset', asset, url: asset.url, type: asset.type })}
-                                className="aspect-square overflow-hidden rounded-lg border border-border hover:ring-2 hover:ring-primary"
-                              >
-                                <MediaThumb media={asset} className="h-full w-full" />
-                              </button>
-                            ))}
+                            {library!
+                              .filter((asset) => !mediaList.length || asset.type === 'image')
+                              .map((asset) => (
+                                <button
+                                  key={asset.id}
+                                  onClick={() => addMedia({ kind: 'asset', asset, url: asset.url, type: asset.type })}
+                                  className="aspect-square overflow-hidden rounded-lg border border-border hover:ring-2 hover:ring-primary"
+                                >
+                                  <MediaThumb media={asset} className="h-full w-full" />
+                                </button>
+                              ))}
                           </div>
                         </PopoverContent>
                       </Popover>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => setStockOpen(true)}
+                      className="flex h-28 w-28 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border text-[11px] text-muted-foreground transition hover:border-foreground/40 hover:text-foreground"
+                    >
+                      <Camera className="h-5 w-5" />
+                      {t('Free photos')}
+                    </button>
                   </>
+                )}
+                {mediaList.length > 1 && (
+                  <p className="w-full text-[11px] text-muted-foreground">{t('{{count}} images: published as a carousel on Instagram and as an album on Facebook.', { count: mediaList.length })}</p>
                 )}
                 <div className="ml-auto flex flex-wrap justify-end gap-1.5 text-[11px] text-muted-foreground">
                   {selected
                     .filter((p) => CHAR_LIMITS[p])
                     .map((p) => {
-                      const left = CHAR_LIMITS[p]! - fullText.length;
+                      const left = CHAR_LIMITS[p]! - fullTextFor(p).length;
                       const Icon = PlatformIcons[p];
                       return (
                         <span
@@ -420,6 +519,38 @@ export function ComposerDialog({
                   placeholder={t('Add hashtags, separated by commas or spaces')}
                   className="h-8 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
                 />
+                <Popover>
+                  <PopoverTrigger className="flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground">
+                    <Hash className="h-3.5 w-3.5" /> {t('Hashtag groups')}
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-72 rounded-2xl p-2">
+                    {(hashtagGroups?.length ?? 0) === 0 ? (
+                      <p className="p-2 text-xs text-muted-foreground">
+                        {t('No hashtag groups yet. Create sets you use often in Settings → Hashtags.')}
+                      </p>
+                    ) : (
+                      hashtagGroups!.map((g) => (
+                        <button
+                          key={g.id}
+                          onClick={() => addHashtags(g.hashtags)}
+                          className="block w-full rounded-lg px-2 py-1.5 text-left hover:bg-muted"
+                        >
+                          <p className="text-sm font-semibold">{g.name}</p>
+                          <p className="line-clamp-1 text-xs text-primary">{g.hashtags.join(' ')}</p>
+                        </button>
+                      ))
+                    )}
+                  </PopoverContent>
+                </Popover>
+                <button
+                  type="button"
+                  onClick={onShorten}
+                  disabled={shortenLinks.isPending}
+                  className="flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-50"
+                  title={t('Replace the links in your text with short links that count clicks')}
+                >
+                  {shortenLinks.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />} {t('Shorten links')}
+                </button>
                 <Popover>
                   <PopoverTrigger className="flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground">
                     <FileText className="h-3.5 w-3.5" /> {t('Snippets')}
@@ -445,6 +576,52 @@ export function ComposerDialog({
                 </Popover>
               </div>
             </div>
+
+            {/* Text per channel */}
+            {selected.length > 1 && (
+              <div className="rounded-2xl border border-border/80 bg-card p-4">
+                <div className="flex items-center gap-2">
+                  <Type className="h-4 w-4 text-muted-foreground" />
+                  <p className="text-sm font-semibold">{t('Text per channel')}</p>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">{t('Write a different text for a channel. Hashtags are still added.')}</p>
+                <div className="mt-3 space-y-3">
+                  {selected.map((p) => {
+                    const Icon = PlatformIcons[p];
+                    const custom = customText[p] !== undefined;
+                    return (
+                      <div key={p}>
+                        <label className="flex items-center gap-2 text-xs font-semibold">
+                          <input
+                            type="checkbox"
+                            checked={custom}
+                            onChange={(e) =>
+                              setCustomText((c) => {
+                                const next = { ...c };
+                                if (e.target.checked) next[p] = caption;
+                                else delete next[p];
+                                return next;
+                              })
+                            }
+                          />
+                          <span className={cn('flex h-5 w-5 items-center justify-center rounded-full', PLATFORM_TILE[p])}>
+                            <Icon className="h-2.5 w-2.5" />
+                          </span>
+                          {t('Custom text for {{platform}}', { platform: PLATFORM_CONFIG[p].label })}
+                        </label>
+                        {custom && (
+                          <textarea
+                            value={customText[p]}
+                            onChange={(e) => setCustomText((c) => ({ ...c, [p]: e.target.value }))}
+                            className="mt-2 min-h-[90px] w-full resize-y rounded-xl border border-border bg-transparent p-3 text-sm outline-none focus:border-foreground/30"
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Channel-specific settings */}
             <div className="space-y-4">
@@ -487,7 +664,7 @@ export function ComposerDialog({
                 <PostPreview
                   platform={activePreview}
                   name={nameFor(activePreview)}
-                  caption={caption}
+                  caption={textFor(activePreview)}
                   hashtags={hashtagList}
                   media={media ? { url: media.url, type: media.type } : null}
                 />
@@ -583,6 +760,7 @@ export function ComposerDialog({
           )}
         </div>
       </DialogContent>
+      {stockOpen && <StockPhotoPicker open onOpenChange={setStockOpen} onPick={handleFile} />}
     </Dialog>
   );
 }

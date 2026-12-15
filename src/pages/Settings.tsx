@@ -23,6 +23,8 @@ import {
   UserMinus,
   UserPlus,
   Users,
+  Hash,
+  Contact,
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -69,6 +71,7 @@ import {
   type TagColor,
 } from '@/hooks/useWorkspace';
 import { supabase } from '@/lib/supabase';
+import { BioSection, HashtagsSection, LinksSection } from '@/pages/settings/ContentToolsSections';
 import { cn } from '@/lib/utils';
 import { LANGUAGES, setLanguage, type Language } from '@/i18n';
 import { PLATFORM_CONFIG } from '@/types/post';
@@ -95,6 +98,9 @@ const SECTIONS = [
     items: [
       { id: 'tags', label: 'Tags', icon: TagIcon },
       { id: 'snippets', label: 'Snippets', icon: FileText },
+      { id: 'hashtags', label: 'Hashtags', icon: Hash },
+      { id: 'links', label: 'Short links', icon: Link2 },
+      { id: 'bio', label: 'Link in bio', icon: Contact },
     ],
   },
   {
@@ -981,6 +987,9 @@ export default function SettingsPage() {
           {section === 'plan' && <PlanSection />}
           {section === 'tags' && <TagsSection />}
           {section === 'snippets' && <SnippetsSection />}
+          {section === 'hashtags' && <HashtagsSection />}
+          {section === 'links' && <LinksSection />}
+          {section === 'bio' && <BioSection />}
           {section === 'team' && <TeamSection />}
           {section === 'legal' && <LegalSection />}
         </div>

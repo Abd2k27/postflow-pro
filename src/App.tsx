@@ -25,6 +25,8 @@ import PrivacyPolicy from "./pages/PrivacyPolicy";
 import DataDeletion from "./pages/DataDeletion";
 import NotFound from "./pages/NotFound";
 import Join from "./pages/Join";
+import PublicBioPage from "./pages/BioPage";
+import ShortLink from "./pages/ShortLink";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -63,6 +65,8 @@ const App = () => (
             <Route path="/media" element={<ProtectedRoute><MediaLibrary /></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
             <Route path="/join/:token" element={<Join />} />
+            <Route path="/bio/:slug" element={<PublicBioPage />} />
+            <Route path="/l/:code" element={<ShortLink />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           </ComposerProvider>

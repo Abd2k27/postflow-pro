@@ -20,6 +20,8 @@ export interface MetaMetadata {
   page_id?: string;
   /** Instagram professional account to publish to */
   ig_account_id?: string;
+  /** Instagram: regular post (feed / Reel / carousel) or Story. */
+  ig_format?: 'feed' | 'story';
 }
 
 interface MetaPage {
@@ -56,6 +58,7 @@ export function MetaSettings({ platform, onChange }: MetaSettingsProps) {
     }));
 
   const [selected, setSelected] = useState<string | undefined>(undefined);
+  const [format, setFormat] = useState<'feed' | 'story'>('feed');
 
   // Pre-select when there is exactly one destination
   useEffect(() => {
@@ -63,8 +66,8 @@ export function MetaSettings({ platform, onChange }: MetaSettingsProps) {
   }, [options, selected]);
 
   useEffect(() => {
-    onChange(isFacebook ? { page_id: selected } : { ig_account_id: selected });
-  }, [selected, isFacebook, onChange]);
+    onChange(isFacebook ? { page_id: selected } : { ig_account_id: selected, ig_format: format });
+  }, [selected, isFacebook, onChange, format]);
 
   const Icon = isFacebook ? Facebook : Instagram;
   const color = isFacebook ? 'text-blue-600' : 'text-pink-600';
@@ -122,6 +125,30 @@ export function MetaSettings({ platform, onChange }: MetaSettingsProps) {
                 ? t('Posts are published publicly on the selected Page, with your image or video attached.')
                 : t('Images must be JPEG. Videos are published as Reels.')}
             </p>
+          </div>
+        )}
+
+        {!isFacebook && options.length > 0 && (
+          <div className="space-y-2">
+            <Label className="text-xs font-semibold">{t('Format')}</Label>
+            <div className="flex gap-1.5">
+              {([
+                ['feed', 'Post / Reel'],
+                ['story', 'Story'],
+              ] as const).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setFormat(id)}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition ${format === id ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground hover:text-foreground'}`}
+                >
+                  {t(label)}
+                </button>
+              ))}
+            </div>
+            {format === 'story' && (
+              <p className="text-[10px] text-muted-foreground">{t('Stories show one image or video for 24 hours. The caption is not shown on a Story.')}</p>
+            )}
           </div>
         )}
       </CardContent>
