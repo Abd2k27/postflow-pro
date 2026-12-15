@@ -18,6 +18,7 @@ type View = 'week' | 'month';
 
 const STATUS_DOT: Record<Post['status'], string> = {
   draft: 'bg-muted-foreground/40',
+  pending_approval: 'bg-pastel-sun',
   scheduled: 'bg-primary',
   publishing: 'bg-warning',
   published: 'bg-success',

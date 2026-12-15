@@ -1,6 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { canAccessWorkspace } from '../_shared/workspace.ts';
+import { canAccessWorkspace, MANAGERS, requireRole } from '../_shared/workspace.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -34,6 +34,7 @@ serve(async (req) => {
     if (fetchError || !account || !(await canAccessWorkspace(admin, user.id, account.user_id))) {
       throw new Error('Account not found');
     }
+    await requireRole(admin, user.id, account.user_id, MANAGERS);
 
     // Attempt to revoke token (best effort)
     if (account.access_token) {

@@ -7,10 +7,31 @@ import { useAuth } from '@/contexts/AuthContext';
  * A workspace is identified by its owner's user id: every shared row (posts, channels, media…)
  * carries the owner's id in user_id. Members invited to a workspace work on the owner's data.
  */
+export type WorkspaceRole = 'owner' | 'admin' | 'editor' | 'contributor';
+
+/** What the current role allows. The database and edge functions enforce the same rules. */
+export interface WorkspacePermissions {
+  /** Schedule, publish and approve posts (contributors submit for approval instead). */
+  publish: boolean;
+  /** Connect / disconnect channels. */
+  manageChannels: boolean;
+  /** Invite people, change roles, remove members. */
+  manageTeam: boolean;
+}
+
+export function permissionsFor(role: WorkspaceRole | undefined): WorkspacePermissions {
+  const r = role ?? 'owner';
+  return {
+    publish: r !== 'contributor',
+    manageChannels: r === 'owner' || r === 'admin',
+    manageTeam: r === 'owner' || r === 'admin',
+  };
+}
+
 export interface WorkspaceSummary {
   ownerId: string;
   name: string;
-  role: 'owner' | 'admin' | 'member';
+  role: WorkspaceRole;
   isOwner: boolean;
 }
 
@@ -19,6 +40,8 @@ interface WorkspaceContextValue {
   workspaceId: string | null;
   current: WorkspaceSummary | null;
   workspaces: WorkspaceSummary[];
+  role: WorkspaceRole;
+  can: WorkspacePermissions;
   switchWorkspace: (ownerId: string) => void;
 }
 
@@ -64,14 +87,13 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     [user]
   );
 
-  const value = useMemo(
-    () => ({
-      workspaceId,
-      workspaces,
-      current: workspaces.find((w) => w.ownerId === workspaceId) ?? null,
-      switchWorkspace,
-    }),
-    [workspaceId, workspaces, switchWorkspace]
+  const value = useMemo(() => {
+    const current = workspaces.find((w) => w.ownerId === workspaceId) ?? null;
+    // Until the list loads, assume the user's own workspace (owner).
+    const role: WorkspaceRole = current?.role ?? (workspaceId === user?.id ? 'owner' : 'contributor');
+    return { workspaceId, workspaces, current, role, can: permissionsFor(role), switchWorkspace };
+  },
+    [workspaceId, workspaces, switchWorkspace, user?.id]
   );
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;

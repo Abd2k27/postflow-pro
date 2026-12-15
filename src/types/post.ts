@@ -40,10 +40,12 @@ export interface Post {
   media?: MediaAsset;
   mediaId?: string;
   tagIds: string[];
+  /** Team member who wrote the post (null for older posts). */
+  createdBy: string | null;
   platformPosts: PlatformPost[];
   scheduledAt?: string;
   createdAt: string;
-  status: 'draft' | 'scheduled' | 'publishing' | 'published' | 'partial' | 'failed';
+  status: 'draft' | 'pending_approval' | 'scheduled' | 'publishing' | 'published' | 'partial' | 'failed';
 }
 
 export interface DashboardStats {

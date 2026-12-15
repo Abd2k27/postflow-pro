@@ -2,7 +2,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { GRAPH, listPages } from '../_shared/meta.ts';
 import { fetchTikTokPublishStatus, tiktokError } from '../_shared/tiktok.ts';
-import { canAccessWorkspace } from '../_shared/workspace.ts';
+import { PUBLISHERS, workspaceRole } from '../_shared/workspace.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -47,7 +47,13 @@ serve(async (req) => {
       .eq('id', post_id)
       .single();
     if (postError || !post) throw new Error('Post not found');
-    if (callerId && !(await canAccessWorkspace(supabaseAdmin, callerId, post.user_id))) throw new Error('Post not found');
+    if (callerId) {
+      const role = await workspaceRole(supabaseAdmin, callerId, post.user_id);
+      if (!role) throw new Error('Post not found');
+      if (!PUBLISHERS.includes(role)) throw new Error('Your role in this workspace does not allow this action');
+    }
+    // Drafts and posts waiting for approval never go out, whoever calls (cron, retry, client).
+    if (post.status === 'draft' || post.status === 'pending_approval') throw new Error('This post is not ready to publish');
 
     // Get user's connected accounts
     const { data: accounts } = await supabaseAdmin

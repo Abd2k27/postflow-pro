@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { PUBLISHERS, requireRole } from '../_shared/workspace.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -30,6 +31,12 @@ serve(async (req) => {
       .maybeSingle();
     if (!post) throw new Error('Post not found');
 
+    const supabaseAdmin = createClient(
+      Deno.env.get('SUPABASE_URL')!,
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+    );
+    await requireRole(supabaseAdmin, user.id, post.user_id, PUBLISHERS);
+
     // Reset the platform_post status to pending
     const { error } = await supabase
       .from('platform_posts')
@@ -40,10 +47,6 @@ serve(async (req) => {
     if (error) throw error;
 
     // Trigger publish for just this platform via the publish function
-    const supabaseAdmin = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-    );
 
     // Re-invoke publish-post which will handle all pending platform_posts
     await supabaseAdmin.functions.invoke('publish-post', {

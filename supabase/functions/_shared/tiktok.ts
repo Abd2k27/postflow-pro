@@ -9,6 +9,9 @@ export type TikTokPublishState =
 export function tiktokError(body: any): string | null {
   const code = body?.error?.code;
   if (!code || code === 'ok') return null;
+  if (code === 'unaudited_client_can_only_post_to_private_accounts') {
+    return 'TikTok has not cleared PostFlow Pro for public posts yet (Direct Post audit pending). Choose "Only me" as the privacy level, then change the visibility in the TikTok app.';
+  }
   return `${body.error.message || 'TikTok API error'} (Code: ${code})`;
 }
 

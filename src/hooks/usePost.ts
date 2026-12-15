@@ -32,6 +32,7 @@ function toPost(row: any): Post {
     createdAt: row.created_at,
     status: row.status,
     tagIds: row.tag_ids ?? [],
+    createdBy: row.created_by ?? null,
   };
 }
 

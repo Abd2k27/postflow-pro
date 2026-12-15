@@ -6,11 +6,12 @@ export function postDate(post: Post): Date {
   return new Date(post.scheduledAt ?? published ?? post.createdAt);
 }
 
-export type PublishTab = 'queue' | 'drafts' | 'sent';
+export type PublishTab = 'queue' | 'approvals' | 'drafts' | 'sent';
 
-/** Buffer-style buckets: Queue = waiting to go out, Drafts, Sent = already attempted (published, partial, failed). */
+/** Buffer-style buckets: Queue = waiting to go out, Approvals = submitted by a contributor, Drafts, Sent = already attempted. */
 export function postTab(post: Post): PublishTab {
   if (post.status === 'draft') return 'drafts';
+  if (post.status === 'pending_approval') return 'approvals';
   if (post.status === 'scheduled' || post.status === 'publishing') return 'queue';
   return 'sent';
 }
