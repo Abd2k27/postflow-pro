@@ -238,6 +238,25 @@ export async function downloadStockPhoto(photo: StockPhoto): Promise<File> {
 /* ---------------- AI Assistant (Gemini) ---------------- */
 
 export type AiAction = 'improve' | 'shorter' | 'casual' | 'professional' | 'emojis' | 'hashtags' | 'adapt' | 'write';
+export type AiCreateAction = 'ideas' | 'template' | 'ask';
+export interface AiMessage {
+  role: 'user' | 'model';
+  text: string;
+}
+
+/** Ideas, templates and free questions (Create page). Structured answers come back in `data`. */
+export function useAiCreate() {
+  return useMutation({
+    mutationFn: async (input: { action: AiCreateAction; text: string; history?: AiMessage[] }) => {
+      const { data, error } = await supabase.functions.invoke('ai-assist', { body: input });
+      if (error) {
+        const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
+        throw new Error(body?.error ? i18n.t(body.error) : i18n.t('The AI Assistant is not available right now.'));
+      }
+      return data as { text?: string; data?: unknown; remaining: number };
+    },
+  });
+}
 
 export function useAiAssist() {
   return useMutation({
