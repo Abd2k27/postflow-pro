@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { signState, safeRedirectUrl } from '../_shared/oauthState.ts';
+import { resolveWorkspace } from '../_shared/workspace.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -20,12 +21,16 @@ serve(async (req) => {
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) throw new Error('Unauthorized');
 
-    const { redirect_path } = await req.json().catch(() => ({}));
+    const body = await req.json().catch(() => ({}));
+    const { redirect_path } = body;
+    // Channels belong to a workspace: connect them for the workspace the caller is working in.
+    const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const ownerId = await resolveWorkspace(admin, user.id, body.workspace_id);
     const clientId = Deno.env.get('GOOGLE_CLIENT_ID')!;
     const redirectUri = `${Deno.env.get('SUPABASE_URL')}/functions/v1/oauth-callback`;
 
     const state = await signState({
-      user_id: user.id,
+      user_id: ownerId,
       platform: 'youtube',
       redirect_url: safeRedirectUrl(redirect_path),
     });

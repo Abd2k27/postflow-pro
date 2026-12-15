@@ -2,6 +2,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { GRAPH, listPages } from '../_shared/meta.ts';
 import { fetchTikTokPublishStatus, tiktokError } from '../_shared/tiktok.ts';
+import { canAccessWorkspace } from '../_shared/workspace.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -46,7 +47,7 @@ serve(async (req) => {
       .eq('id', post_id)
       .single();
     if (postError || !post) throw new Error('Post not found');
-    if (callerId && post.user_id !== callerId) throw new Error('Post not found');
+    if (callerId && !(await canAccessWorkspace(supabaseAdmin, callerId, post.user_id))) throw new Error('Post not found');
 
     // Get user's connected accounts
     const { data: accounts } = await supabaseAdmin

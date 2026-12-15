@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { listPages } from '../_shared/meta.ts';
+import { resolveWorkspace } from '../_shared/workspace.ts';
 
 // Lists the Facebook Pages (and linked Instagram professional accounts) the user granted,
 // so the composer can let them choose where to publish. Never returns Page tokens.
@@ -24,13 +25,13 @@ serve(async (req) => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return json({ error: 'Unauthorized' }, 401);
 
-    const { platform } = await req.json().catch(() => ({ platform: 'facebook' }));
+    const { platform, workspace_id } = await req.json().catch(() => ({ platform: 'facebook' }));
 
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     const { data: account } = await admin
       .from('social_accounts')
       .select('access_token')
-      .eq('user_id', user.id)
+      .eq('user_id', await resolveWorkspace(admin, user.id, workspace_id))
       .eq('platform', platform === 'instagram' ? 'instagram' : 'facebook')
       .eq('connected', true)
       .maybeSingle();

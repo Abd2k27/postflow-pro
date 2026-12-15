@@ -1,9 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
-import { useAuth } from '@/contexts/AuthContext';
+import { useWorkspaceId } from '@/contexts/WorkspaceContext';
 import type { MediaAsset } from '@/types/post';
+import i18n from '@/i18n';
 
-function toMediaAsset(row: any): MediaAsset {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function toMediaAsset(row: any): MediaAsset {
   return {
     id: row.id,
     url: row.url,
@@ -16,35 +18,35 @@ function toMediaAsset(row: any): MediaAsset {
 }
 
 export function useMediaAssets() {
-  const { user } = useAuth();
+  const wsId = useWorkspaceId();
 
   return useQuery({
-    queryKey: ['media', user?.id],
+    queryKey: ['media', wsId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('media_assets')
         .select('*')
-        .eq('user_id', user!.id)
+        .eq('user_id', wsId!)
         .order('created_at', { ascending: false });
       if (error) throw error;
       return (data ?? []).map(toMediaAsset);
     },
-    enabled: !!user,
+    enabled: !!wsId,
   });
 }
 
 export function useUploadMedia() {
-  const { user } = useAuth();
+  const wsId = useWorkspaceId();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (file: File) => {
       const isImage = file.type.startsWith('image/');
       const isVideo = file.type.startsWith('video/');
-      if (!isImage && !isVideo) throw new Error('Unsupported file type');
+      if (!isImage && !isVideo) throw new Error(i18n.t('Unsupported file type'));
 
       const ext = file.name.split('.').pop();
-      const path = `${user!.id}/${crypto.randomUUID()}.${ext}`;
+      const path = `${wsId!}/${crypto.randomUUID()}.${ext}`;
 
       const { error: uploadError } = await supabase.storage
         .from('media')
@@ -58,7 +60,7 @@ export function useUploadMedia() {
       const { data, error: insertError } = await supabase
         .from('media_assets')
         .insert({
-          user_id: user!.id,
+          user_id: wsId!,
           url: publicUrl,
           storage_path: path,
           type: isImage ? 'image' : 'video',

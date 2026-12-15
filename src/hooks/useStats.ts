@@ -1,16 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
-import { useAuth } from '@/contexts/AuthContext';
+import { useWorkspaceId } from '@/contexts/WorkspaceContext';
 import type { DashboardStats } from '@/types/post';
 
 export function useStats() {
-  const { user } = useAuth();
+  const wsId = useWorkspaceId();
 
   return useQuery({
-    queryKey: ['stats', user?.id],
+    queryKey: ['stats', wsId],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_dashboard_stats', {
-        p_user_id: user!.id,
+        p_user_id: wsId!,
       });
       if (error) throw error;
       const raw = data as any;
@@ -21,6 +21,6 @@ export function useStats() {
         scheduledPosts: raw.scheduled_posts ?? 0,
       } as DashboardStats;
     },
-    enabled: !!user,
+    enabled: !!wsId,
   });
 }

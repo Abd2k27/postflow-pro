@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -7,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AlertCircle, Facebook, Instagram } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { useWorkspaceId } from '@/contexts/WorkspaceContext';
 
 interface MetaSettingsProps {
   platform: 'facebook' | 'instagram';
@@ -28,10 +30,11 @@ interface MetaPage {
 }
 
 function useMetaPages(platform: 'facebook' | 'instagram') {
+  const wsId = useWorkspaceId();
   return useQuery({
-    queryKey: ['meta-pages', platform],
+    queryKey: ['meta-pages', platform, wsId],
     queryFn: async () => {
-      const { data, error } = await supabase.functions.invoke('get-meta-pages', { body: { platform } });
+      const { data, error } = await supabase.functions.invoke('get-meta-pages', { body: { platform, workspace_id: wsId } });
       if (error) throw error;
       return (data?.pages ?? []) as MetaPage[];
     },
@@ -42,6 +45,7 @@ function useMetaPages(platform: 'facebook' | 'instagram') {
 export function MetaSettings({ platform, onChange }: MetaSettingsProps) {
   const { data: pages, isLoading, error } = useMetaPages(platform);
   const isFacebook = platform === 'facebook';
+  const { t } = useTranslation();
 
   // Facebook: any granted Page. Instagram: Pages that have a linked professional account.
   const options = (pages ?? [])
@@ -72,7 +76,7 @@ export function MetaSettings({ platform, onChange }: MetaSettingsProps) {
       <CardHeader className="pb-3">
         <CardTitle className="text-sm font-bold flex items-center gap-2">
           <Icon className={`h-4 w-4 ${color}`} />
-          <span>{isFacebook ? 'Facebook Settings' : 'Instagram Settings'}</span>
+          <span>{isFacebook ? t('Facebook Settings') : t('Instagram Settings')}</span>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -82,7 +86,7 @@ export function MetaSettings({ platform, onChange }: MetaSettingsProps) {
           <Alert variant="destructive" className="py-2">
             <AlertCircle className="h-4 w-4" />
             <AlertDescription className="text-xs">
-              Could not load your {isFacebook ? 'Facebook Pages' : 'Instagram accounts'}. Please reconnect your account.
+              {isFacebook ? t('Could not load your Facebook Pages. Please reconnect your account.') : t('Could not load your Instagram accounts. Please reconnect your account.')}
             </AlertDescription>
           </Alert>
         )}
@@ -92,8 +96,8 @@ export function MetaSettings({ platform, onChange }: MetaSettingsProps) {
             <AlertCircle className="h-4 w-4" />
             <AlertDescription className="text-xs">
               {isFacebook
-                ? 'No Facebook Page found. Reconnect Facebook and select at least one Page.'
-                : 'No Instagram professional account found. Link an Instagram Business or Creator account to one of your Facebook Pages, then reconnect.'}
+                ? t('No Facebook Page found. Reconnect Facebook and select at least one Page.')
+                : t('No Instagram professional account found. Link an Instagram Business or Creator account to one of your Facebook Pages, then reconnect.')}
             </AlertDescription>
           </Alert>
         )}
@@ -101,11 +105,11 @@ export function MetaSettings({ platform, onChange }: MetaSettingsProps) {
         {options.length > 0 && (
           <div className="space-y-2">
             <Label className="text-xs font-semibold">
-              {isFacebook ? 'Publish to Page' : 'Publish to Instagram account'}
+              {isFacebook ? t('Publish to Page') : t('Publish to Instagram account')}
             </Label>
             <Select value={selected} onValueChange={setSelected}>
               <SelectTrigger className={!selected ? 'border-destructive' : ''}>
-                <SelectValue placeholder={isFacebook ? 'Select a Page' : 'Select an account'} />
+                <SelectValue placeholder={isFacebook ? t('Select a Page') : t('Select an account')} />
               </SelectTrigger>
               <SelectContent>
                 {options.map((o) => (
@@ -115,8 +119,8 @@ export function MetaSettings({ platform, onChange }: MetaSettingsProps) {
             </Select>
             <p className="text-[10px] text-muted-foreground">
               {isFacebook
-                ? 'Posts are published publicly on the selected Page, with your image or video attached.'
-                : 'Images must be JPEG. Videos are published as Reels.'}
+                ? t('Posts are published publicly on the selected Page, with your image or video attached.')
+                : t('Images must be JPEG. Videos are published as Reels.')}
             </p>
           </div>
         )}
