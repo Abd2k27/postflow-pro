@@ -11,7 +11,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
 /** Requests per user per day: keeps everyone inside Gemini's free quota. */
-const DAILY_LIMIT = 30;
+const DAILY_LIMIT = 40;
 
 const LIMITS: Record<string, number> = { instagram: 2200, tiktok: 2200, facebook: 5000, twitter: 280, youtube: 5000 };
 const NAMES: Record<string, string> = { instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook', twitter: 'X (Twitter)', youtube: 'YouTube' };
@@ -36,28 +36,108 @@ const RULES = [
   'Never invent facts, prices, dates or promises that are not in the input.',
 ].join(' ');
 
-async function callGemini(key: string, model: string, task: string, text: string): Promise<Response> {
+interface GeminiRequest {
+  system: string;
+  contents: { role: 'user' | 'model'; parts: { text: string }[] }[];
+  /** JSON schema when the answer must be structured (ideas, templates). */
+  schema?: unknown;
+  maxTokens?: number;
+}
+
+async function callGemini(key: string, model: string, req: GeminiRequest, noThinking = true): Promise<Response> {
   try {
-    return await fetchGemini(key, model, task, text);
+    return await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST',
+      // Short answers never need long: give up after 25s and fall back / report.
+      signal: AbortSignal.timeout(25_000),
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: req.system }] },
+        contents: req.contents,
+        generationConfig: {
+          temperature: 0.8,
+          maxOutputTokens: req.maxTokens ?? 1024,
+          // No "thinking": much faster and stays in the free quota (not every model accepts the setting).
+          ...(noThinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+          ...(req.schema ? { responseMimeType: 'application/json', responseSchema: req.schema } : {}),
+        },
+      }),
+    });
   } catch (e) {
     console.error('Gemini call failed', model, (e as Error).name);
     return new Response(null, { status: 504 });
   }
 }
 
-function fetchGemini(key: string, model: string, task: string, text: string) {
-  return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: 'POST',
-    // Short posts never need long: give up after 20s and fall back / report.
-    signal: AbortSignal.timeout(20_000),
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: `You are a social media copywriter. ${RULES}` }] },
-      contents: [{ role: 'user', parts: [{ text: `${task}\n\nInput:\n${text}` }] }],
-      // No "thinking" for short copywriting: much faster and stays in the free quota.
-      generationConfig: { temperature: 0.7, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } },
-    }),
-  });
+const COPYWRITER = `You are a social media copywriter. ${RULES}`;
+const STRATEGIST = [
+  'You are a friendly social media marketing assistant for small businesses and creators, inside the PostFlow Pro scheduling app.',
+  'Answer in the same language as the user. Be concrete and practical, keep answers short (a few short paragraphs or a short list).',
+  'Use plain text with simple dashes for lists, no markdown headings, no bold.',
+  'Never invent statistics. If you are not sure, say so.',
+].join(' ');
+
+const IDEAS_SCHEMA = {
+  type: 'ARRAY',
+  items: {
+    type: 'OBJECT',
+    properties: { title: { type: 'STRING' }, body: { type: 'STRING' } },
+    required: ['title', 'body'],
+  },
+};
+const TEMPLATE_SCHEMA = {
+  type: 'OBJECT',
+  properties: { title: { type: 'STRING' }, body: { type: 'STRING' } },
+  required: ['title', 'body'],
+};
+
+/** Builds the Gemini request for an action, or returns an error message. */
+function buildRequest(action: string, text: string, platform?: string, history?: unknown): GeminiRequest | string {
+  if (TASKS[action]) {
+    return { system: COPYWRITER, contents: [{ role: 'user', parts: [{ text: `${TASKS[action](platform)}\n\nInput:\n${text}` }] }] };
+  }
+  if (action === 'ideas') {
+    return {
+      system: STRATEGIST,
+      schema: IDEAS_SCHEMA,
+      maxTokens: 2048,
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              text: `Give 6 varied, concrete social media post ideas for this business or topic. Mix formats (tips, behind the scenes, question to the audience, product highlight, story, trend). For each: a short title (max 8 words) and 1-2 sentences describing the post. Same language as the input.\n\nInput:\n${text}`,
+            },
+          ],
+        },
+      ],
+    };
+  }
+  if (action === 'template') {
+    return {
+      system: STRATEGIST,
+      schema: TEMPLATE_SCHEMA,
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              text: `Create a reusable social media post template for this need. The body is a ready-to-fill post with [placeholders in square brackets] for the parts that change. Title: max 6 words. Same language as the input. No hashtags.\n\nInput:\n${text}`,
+            },
+          ],
+        },
+      ],
+    };
+  }
+  if (action === 'ask') {
+    // Short conversation: the last few turns, trimmed.
+    const past = (Array.isArray(history) ? history : [])
+      .slice(-6)
+      .filter((m: any) => (m?.role === 'user' || m?.role === 'model') && typeof m.text === 'string')
+      .map((m: any) => ({ role: m.role as 'user' | 'model', parts: [{ text: String(m.text).slice(0, 2000) }] }));
+    return { system: STRATEGIST, maxTokens: 1500, contents: [...past, { role: 'user', parts: [{ text }] }] };
+  }
+  return 'Unknown action';
 }
 
 serve(async (req) => {
@@ -76,28 +156,44 @@ serve(async (req) => {
     const action = String(body.action ?? '');
     const text = String(body.text ?? '').trim();
     const platform = body.platform ? String(body.platform) : undefined;
-    if (!TASKS[action]) return json({ error: 'Unknown action' }, 400);
     if (!text) return json({ error: 'Write something first.' }, 400);
     if (text.length > 4000) return json({ error: 'The text is too long for the assistant.' }, 400);
+    const request = buildRequest(action, text, platform, body.history);
+    if (typeof request === 'string') return json({ error: request }, 400);
 
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     const { data: used, error: usageError } = await admin.rpc('take_ai_request', { p_user: user.id, p_limit: DAILY_LIMIT });
     if (usageError) throw usageError;
     if (used === null) return json({ error: 'You have used all your AI requests for today. Come back tomorrow.' }, 429);
 
-    const task = TASKS[action](platform);
     const preferred = Deno.env.get('GEMINI_MODEL') || 'gemini-flash-latest';
-    let res = await callGemini(key, preferred, task, text);
-    // Fall back to the lighter model if the main one is unavailable or out of free quota.
-    if (!res.ok && [404, 429, 503, 504].includes(res.status) && preferred !== 'gemini-flash-lite-latest') {
-      res = await callGemini(key, 'gemini-flash-lite-latest', task, text);
+    const attempts: [string, boolean][] = [
+      [preferred, true],
+      [preferred, false],
+      ['gemini-flash-lite-latest', false],
+    ];
+    let res = new Response(null, { status: 504 });
+    let model = preferred;
+    // Main model; if it refuses or is busy, try it without the thinking setting, then the lighter model.
+    for (const [m, noThinking] of attempts) {
+      model = m;
+      res = await callGemini(key, m, request, noThinking);
+      if (res.ok || ![400, 404, 429, 500, 503, 504].includes(res.status)) break;
+      console.error('Gemini attempt failed', m, noThinking, res.status);
     }
     if (!res.ok) {
-      console.error('Gemini error', res.status, res.body ? (await res.text()).slice(0, 500) : '');
+      const raw = res.body ? await res.text() : '';
+      console.error('Gemini error', res.status, raw.slice(0, 500));
+      let detail = '';
+      try {
+        detail = String(JSON.parse(raw)?.error?.message ?? '').slice(0, 300);
+      } catch { /* not JSON */ }
       return json(
         {
           error: res.status === 429 ? 'The AI Assistant is busy. Try again in a minute.' : 'The AI Assistant is not available right now.',
           code: res.status,
+          model,
+          detail,
         },
         502
       );
@@ -105,8 +201,16 @@ serve(async (req) => {
     const data = await res.json();
     const out: string = (data.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? '').join('').trim();
     if (!out) return json({ error: 'The AI Assistant could not write anything for this text.' }, 502);
+    const remaining = Math.max(DAILY_LIMIT - used, 0);
 
-    return json({ text: out.replace(/^["“]|["”]$/g, '').trim(), remaining: Math.max(DAILY_LIMIT - used, 0) });
+    if (request.schema) {
+      try {
+        return json({ data: JSON.parse(out), remaining });
+      } catch {
+        return json({ error: 'The AI Assistant could not write anything for this text.' }, 502);
+      }
+    }
+    return json({ text: out.replace(/^["“]|["”]$/g, '').trim(), remaining });
   } catch (err) {
     return json({ error: (err as Error).message }, 400);
   }

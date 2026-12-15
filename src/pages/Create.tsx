@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { LayoutGrid, Lightbulb, Plus, Rss, SquareKanban } from 'lucide-react';
+import { LayoutGrid, Lightbulb, Plus, Rss, Sparkles, SquareKanban } from 'lucide-react';
+import { AiCreateDialog } from '@/components/create/AiCreateDialog';
 import { DashboardLayout } from '@/components/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { IdeasBoard } from '@/components/create/IdeasBoard';
@@ -28,6 +29,7 @@ export default function Create() {
   const [newIdeaKey, setNewIdeaKey] = useState<number | null>(null);
   const [newTemplateOpen, setNewTemplateOpen] = useState(false);
   const [addFeedOpen, setAddFeedOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
 
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -70,6 +72,14 @@ export default function Create() {
                 ))}
               </div>
             )}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setAiOpen(true)}
+              className="border-violet-200 bg-pastel-lilac text-violet-900 hover:bg-pastel-lilac/80"
+            >
+              <Sparkles className="h-4 w-4" /> {t('AI Assistant')}
+            </Button>
             <Button size="sm" onClick={primary.onClick}>
               <Plus className="h-4 w-4" /> {primary.label}
             </Button>
@@ -95,6 +105,9 @@ export default function Create() {
         {tab === 'templates' && <TemplatesTab newTemplateOpen={newTemplateOpen} setNewTemplateOpen={setNewTemplateOpen} />}
         {tab === 'feeds' && <FeedsTab addOpen={addFeedOpen} setAddOpen={setAddFeedOpen} />}
 
+        {aiOpen && (
+          <AiCreateDialog open onOpenChange={setAiOpen} initialMode={tab === 'templates' ? 'template' : 'ideas'} />
+        )}
         {newIdeaKey && <IdeaDialog key={newIdeaKey} open onOpenChange={(o) => !o && setNewIdeaKey(null)} />}
       </div>
     </DashboardLayout>
