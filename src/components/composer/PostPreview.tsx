@@ -57,7 +57,7 @@ export function PostPreview({ platform, name, caption, hashtags, media }: Previe
       <div className="relative mx-auto aspect-[9/16] w-full max-w-[240px] overflow-hidden rounded-2xl bg-black text-white shadow-lift">
         <Media media={media} className="absolute inset-0 h-full w-full" />
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-3 pt-16 text-xs">
-          <p className="font-semibold">@{handle}</p>
+          <p className="font-semibold">@{handle.replace(/^@/, "")}</p>
           <p className="mt-1 line-clamp-3">
             {caption || t('Your caption will appear here…')} {hashtags.join(' ')}
           </p>
