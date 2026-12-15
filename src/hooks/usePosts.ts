@@ -31,6 +31,7 @@ function toPost(row: any): Post {
       : undefined,
     mediaId: row.media_id ?? undefined,
     tagIds: row.tag_ids ?? [],
+    extraMediaIds: row.extra_media_ids ?? [],
     createdBy: row.created_by ?? null,
     platformPosts: (row.platform_posts ?? []).map(toPlatformPost),
     scheduledAt: row.scheduled_at ?? undefined,
@@ -136,6 +137,8 @@ export interface SavePostInput {
   hashtags: string[];
   platforms: Platform[];
   mediaId?: string | null;
+  /** Carousel: media after the first one. */
+  extraMediaIds?: string[];
   platformMetadata?: Record<string, unknown>;
   /** 'approval' submits a contributor's post for review (it never goes out by itself). */
   mode: 'draft' | 'approval' | 'now' | 'schedule';
@@ -156,6 +159,7 @@ export function useSavePost() {
         caption: input.caption,
         hashtags: input.hashtags,
         media_id: input.mediaId ?? null,
+        extra_media_ids: input.mediaId ? input.extraMediaIds ?? [] : [],
         scheduled_at: input.mode === 'schedule' ? input.scheduledAt ?? null : null,
         status,
         tag_ids: input.tagIds ?? [],

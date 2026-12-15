@@ -39,6 +39,8 @@ export interface Post {
   hashtags: string[];
   media?: MediaAsset;
   mediaId?: string;
+  /** Carousel: media after the first one, in order. */
+  extraMediaIds: string[];
   tagIds: string[];
   /** Team member who wrote the post (null for older posts). */
   createdBy: string | null;

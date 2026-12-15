@@ -9,6 +9,7 @@ function toPlatformPost(row: any): PlatformPost {
     platformPostId: row.platform_post_id ?? undefined,
     errorMessage: row.error_message ?? undefined,
     publishedAt: row.published_at ?? undefined,
+    metadata: row.metadata ?? {},
   };
 }
 
@@ -32,6 +33,7 @@ function toPost(row: any): Post {
     createdAt: row.created_at,
     status: row.status,
     tagIds: row.tag_ids ?? [],
+    extraMediaIds: row.extra_media_ids ?? [],
     createdBy: row.created_by ?? null,
   };
 }

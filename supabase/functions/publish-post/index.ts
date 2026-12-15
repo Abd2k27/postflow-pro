@@ -47,6 +47,12 @@ serve(async (req) => {
       .eq('id', post_id)
       .single();
     if (postError || !post) throw new Error('Post not found');
+    // Carousel: the other media, in the order the user chose
+    post.extra_media = [];
+    if (post.extra_media_ids?.length) {
+      const { data: extras } = await supabaseAdmin.from('media_assets').select('*').in('id', post.extra_media_ids);
+      post.extra_media = post.extra_media_ids.map((id: string) => (extras ?? []).find((m: any) => m.id === id)).filter(Boolean);
+    }
     if (callerId) {
       const role = await workspaceRole(supabaseAdmin, callerId, post.user_id);
       if (!role) throw new Error('Post not found');
@@ -171,7 +177,7 @@ serve(async (req) => {
 });
 
 async function publishToTwitter(post: any, account: any): Promise<string> {
-  const caption = `${post.caption}\n\n${(post.hashtags ?? []).join(' ')}`.trim();
+  const caption = textFor(post, 'twitter');
 
   // Get metadata
   const platformPost = post.platform_posts.find((pp: any) => pp.platform === 'twitter');
@@ -207,14 +213,48 @@ function metadataFor(post: any, platform: string): any {
   return post.platform_posts.find((pp: any) => pp.platform === platform)?.metadata || {};
 }
 
-async function publishToInstagram(post: any, account: any, supabaseAdmin: any): Promise<string> {
-  const caption = `${post.caption}\n\n${(post.hashtags ?? []).join(' ')}`.trim();
-  const mediaAsset = post.media;
-  if (!mediaAsset?.storage_path) throw new Error('Instagram requires an image or video');
+/** Text for one channel: its own text if the user wrote one, else the main caption; hashtags appended. */
+function textFor(post: any, platform: string): string {
+  const custom = metadataFor(post, platform).custom_caption;
+  const base = typeof custom === 'string' && custom.trim() ? custom : post.caption;
+  return `${base}\n\n${(post.hashtags ?? []).join(' ')}`.trim();
+}
 
-  const isVideo = mediaAsset.type === 'video';
-  if (!isVideo && !/\.(jpe?g)$/i.test(mediaAsset.storage_path)) {
-    throw new Error('Instagram only supports JPEG images. Please upload a .jpg file.');
+/** All media of the post: the cover first, then the carousel items. */
+function allMedia(post: any): any[] {
+  return [post.media, ...(post.extra_media ?? [])].filter((m) => m?.storage_path);
+}
+
+async function waitForIgContainer(id: string, token: string, isVideo: boolean) {
+  let status = isVideo ? 'IN_PROGRESS' : 'FINISHED';
+  for (let attempts = 0; status !== 'FINISHED' && attempts < 40; attempts++) {
+    await new Promise((r) => setTimeout(r, 3000));
+    const statusRes = await fetch(`${GRAPH}/${id}?fields=status_code&access_token=${token}`);
+    status = (await statusRes.json()).status_code;
+    if (status === 'ERROR' || status === 'EXPIRED') throw new Error('Video processing failed on Instagram');
+  }
+  if (status !== 'FINISHED') throw new Error('Instagram is still processing the video, please retry in a few minutes');
+}
+
+async function createIgContainer(igAccountId: string, params: Record<string, unknown>): Promise<string> {
+  const res = await fetch(`${GRAPH}/${igAccountId}/media`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error.message);
+  return data.id;
+}
+
+async function publishToInstagram(post: any, account: any, supabaseAdmin: any): Promise<string> {
+  const caption = textFor(post, 'instagram');
+  const items = allMedia(post);
+  if (!items.length) throw new Error('Instagram requires an image or video');
+  for (const m of items) {
+    if (m.type !== 'video' && !/\.(jpe?g)$/i.test(m.storage_path)) {
+      throw new Error('Instagram only supports JPEG images. Please upload a .jpg file.');
+    }
   }
 
   // Instagram professional account chosen in the composer (or the only one available)
@@ -226,39 +266,46 @@ async function publishToInstagram(post: any, account: any, supabaseAdmin: any): 
     : igPages.length === 1 ? igPages[0] : undefined;
   if (!target) throw new Error('Please select the Instagram account to publish to');
   const igAccountId = target.instagram!.id;
+  const token = account.access_token;
+  const isStory = metadata.ig_format === 'story';
 
-  const mediaUrl = await signedMediaUrl(supabaseAdmin, mediaAsset.storage_path);
-  const mediaParams: any = { caption, access_token: account.access_token };
-  if (isVideo) {
-    mediaParams.video_url = mediaUrl;
-    mediaParams.media_type = 'REELS';
+  let creationId: string;
+  if (items.length > 1 && !isStory) {
+    // Carousel: one container per item, then the carousel container
+    const children: string[] = [];
+    for (const m of items.slice(0, 10)) {
+      const url = await signedMediaUrl(supabaseAdmin, m.storage_path);
+      const isVideo = m.type === 'video';
+      const id = await createIgContainer(igAccountId, {
+        is_carousel_item: true,
+        access_token: token,
+        ...(isVideo ? { media_type: 'VIDEO', video_url: url } : { image_url: url }),
+      });
+      await waitForIgContainer(id, token, isVideo);
+      children.push(id);
+    }
+    creationId = await createIgContainer(igAccountId, { media_type: 'CAROUSEL', children, caption, access_token: token });
+    await waitForIgContainer(creationId, token, false);
   } else {
-    mediaParams.image_url = mediaUrl;
+    const m = items[0];
+    const isVideo = m.type === 'video';
+    const url = await signedMediaUrl(supabaseAdmin, m.storage_path);
+    const params: Record<string, unknown> = { access_token: token };
+    if (isStory) params.media_type = 'STORIES';
+    else {
+      params.caption = caption;
+      if (isVideo) params.media_type = 'REELS';
+    }
+    if (isVideo) params.video_url = url;
+    else params.image_url = url;
+    creationId = await createIgContainer(igAccountId, params);
+    await waitForIgContainer(creationId, token, isVideo);
   }
-
-  // Create media container
-  const containerRes = await fetch(`${GRAPH}/${igAccountId}/media`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(mediaParams),
-  });
-  const container = await containerRes.json();
-  if (container.error) throw new Error(container.error.message);
-
-  // Wait until the container is ready (videos take time to process)
-  let status = isVideo ? 'IN_PROGRESS' : 'FINISHED';
-  for (let attempts = 0; status !== 'FINISHED' && attempts < 40; attempts++) {
-    await new Promise((r) => setTimeout(r, 3000));
-    const statusRes = await fetch(`${GRAPH}/${container.id}?fields=status_code&access_token=${account.access_token}`);
-    status = (await statusRes.json()).status_code;
-    if (status === 'ERROR' || status === 'EXPIRED') throw new Error('Video processing failed on Instagram');
-  }
-  if (status !== 'FINISHED') throw new Error('Instagram is still processing the video, please retry in a few minutes');
 
   const publishRes = await fetch(`${GRAPH}/${igAccountId}/media_publish`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ creation_id: container.id, access_token: account.access_token }),
+    body: JSON.stringify({ creation_id: creationId, access_token: token }),
   });
   const published = await publishRes.json();
   if (published.error) throw new Error(published.error.message);
@@ -266,7 +313,7 @@ async function publishToInstagram(post: any, account: any, supabaseAdmin: any): 
 }
 
 async function publishToFacebook(post: any, account: any, supabaseAdmin: any): Promise<string> {
-  const message = `${post.caption}\n\n${(post.hashtags ?? []).join(' ')}`.trim();
+  const message = textFor(post, 'facebook');
 
   // Page chosen in the composer (or the only one available)
   const metadata = metadataFor(post, 'facebook');
@@ -280,8 +327,24 @@ async function publishToFacebook(post: any, account: any, supabaseAdmin: any): P
   const mediaAsset = post.media;
   let endpoint = `${GRAPH}/${page.id}/feed`;
   const body: Record<string, unknown> = { access_token: page.access_token };
+  const images = allMedia(post).filter((m) => m.type === 'image');
 
-  if (mediaAsset?.storage_path) {
+  if (images.length > 1) {
+    // Album-style post: upload each photo unpublished, then attach them all to one feed post
+    const attached: { media_fbid: string }[] = [];
+    for (const m of images.slice(0, 10)) {
+      const res = await fetch(`${GRAPH}/${page.id}/photos`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: await signedMediaUrl(supabaseAdmin, m.storage_path), published: false, access_token: page.access_token }),
+      });
+      const photo = await res.json();
+      if (photo.error) throw new Error(photo.error.message);
+      attached.push({ media_fbid: photo.id });
+    }
+    body.message = message;
+    body.attached_media = attached;
+  } else if (mediaAsset?.storage_path) {
     const mediaUrl = await signedMediaUrl(supabaseAdmin, mediaAsset.storage_path);
     if (mediaAsset.type === 'video') {
       endpoint = `${GRAPH}/${page.id}/videos`;
@@ -318,7 +381,7 @@ async function publishToTikTok(post: any, account: any, _supabaseAdmin: any): Pr
   if (!metadata.privacy_level) throw new Error('Missing TikTok privacy level');
 
   const postInfo: any = {
-    title: post.caption.substring(0, 2200),
+    title: textFor(post, 'tiktok').substring(0, 2200),
     privacy_level: metadata.privacy_level,
     disable_comment: metadata.allow_comments !== true,
     disable_duet: metadata.allow_duet !== true,
