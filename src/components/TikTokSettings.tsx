@@ -26,6 +26,9 @@ export interface TikTokMetadata {
   };
 }
 
+/** Set VITE_TIKTOK_DIRECT_POST_AUDITED=true once TikTok approves the Direct Post audit (public posts allowed). */
+const DIRECT_POST_AUDITED = import.meta.env.VITE_TIKTOK_DIRECT_POST_AUDITED === 'true';
+
 const PRIVACY_LABELS: Record<string, string> = {
   PUBLIC_TO_EVERYONE: 'Everyone',
   MUTUAL_FOLLOW_FRIENDS: 'Friends',
@@ -99,9 +102,9 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
     return (
       <Alert variant="destructive">
         <AlertCircle className="h-4 w-4" />
-        <AlertTitle>{t('Error')}</AlertTitle>
+        <AlertTitle>{t('TikTok cannot accept a post from this account right now')}</AlertTitle>
         <AlertDescription>
-          {t('Failed to load TikTok creator info. Please make sure your account is connected correctly.')}
+          {t('Please try again later. If it keeps happening, reconnect your TikTok account in Channels.')}
         </AlertDescription>
       </Alert>
     );
@@ -133,7 +136,7 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
           <Alert variant="destructive" className="py-2">
             <AlertCircle className="h-4 w-4" />
             <AlertDescription className="text-xs">
-              Daily posting limit reached ({creatorInfo?.daily_user_posting_limit?.max_posts} max). You cannot post until tomorrow.
+              {t('This TikTok account has reached its posting limit for now. Please try again later.')}
             </AlertDescription>
           </Alert>
         )}
@@ -161,7 +164,7 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
                     title={disabled ? t(BRANDED_PRIVATE_MSG) : undefined}
                   >
                     {PRIVACY_LABELS[opt] ? t(PRIVACY_LABELS[opt]) : opt.replace(/_/g, ' ')}
-                    {disabled ? ' (not available for branded content)' : ''}
+                    {disabled && <span className="ml-1 text-[10px] text-muted-foreground">— {t(BRANDED_PRIVATE_MSG)}</span>}
                   </SelectItem>
                 );
               })}
@@ -169,6 +172,12 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
           </Select>
           {!privacy && (
             <p className="text-[10px] text-destructive">{t('Please manually select a privacy level.')}</p>
+          )}
+          {!DIRECT_POST_AUDITED && privacy && privacy !== 'SELF_ONLY' && (
+            <p className="text-[10px] font-medium text-amber-600 flex items-start gap-1">
+              <AlertCircle className="mt-px h-3 w-3 shrink-0" />
+              {t('TikTok has not cleared PostFlow Pro for public posts yet: choose "Only me" for now, then change the visibility in the TikTok app.')}
+            </p>
           )}
           {privacyWarning && (
             <p className="text-[10px] text-amber-500 font-medium flex items-center gap-1">
@@ -178,41 +187,28 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
           )}
         </div>
 
-        {/* Interactions */}
-        <div className="grid grid-cols-1 gap-3 pt-2">
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label className="text-xs">{t('Allow Comments')}</Label>
-              <p className="text-[10px] text-muted-foreground">{t('Users can comment on your video')}</p>
-            </div>
-            <Switch
-              checked={allowComments}
-              onCheckedChange={setAllowComments}
-              disabled={creatorInfo?.comment_disabled}
-            />
+        {/* Interactions (TikTok guideline 2c): unchecked by default, greyed out when turned off in the creator's TikTok app */}
+        <div className="space-y-2 pt-2">
+          <Label className="text-xs font-semibold">{t('Allow users to')}</Label>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {[
+              { id: 'comment', label: 'Comment', checked: allowComments, set: setAllowComments, off: creatorInfo?.comment_disabled },
+              { id: 'duet', label: 'Duet', checked: allowDuet, set: setAllowDuet, off: creatorInfo?.duet_disabled },
+              { id: 'stitch', label: 'Stitch', checked: allowStitch, set: setAllowStitch, off: creatorInfo?.stitch_disabled },
+            ].map((o) => (
+              <label
+                key={o.id}
+                className={o.off ? 'flex cursor-not-allowed items-center gap-2 text-xs opacity-50' : 'flex cursor-pointer items-center gap-2 text-xs'}
+                title={o.off ? t('Turned off in your TikTok privacy settings') : undefined}
+              >
+                <Checkbox checked={!o.off && o.checked} disabled={!!o.off} onCheckedChange={(c) => o.set(c === true)} />
+                {t(o.label)}
+              </label>
+            ))}
           </div>
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label className="text-xs">{t('Allow Duet')}</Label>
-              <p className="text-[10px] text-muted-foreground">{t('Users can duet with your video')}</p>
-            </div>
-            <Switch
-              checked={allowDuet}
-              onCheckedChange={setAllowDuet}
-              disabled={creatorInfo?.duet_disabled}
-            />
-          </div>
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label className="text-xs">{t('Allow Stitch')}</Label>
-              <p className="text-[10px] text-muted-foreground">{t('Users can stitch with your video')}</p>
-            </div>
-            <Switch
-              checked={allowStitch}
-              onCheckedChange={setAllowStitch}
-              disabled={creatorInfo?.stitch_disabled}
-            />
-          </div>
+          {(creatorInfo?.comment_disabled || creatorInfo?.duet_disabled || creatorInfo?.stitch_disabled) && (
+            <p className="text-[10px] text-muted-foreground">{t('Greyed-out options are turned off in your TikTok privacy settings.')}</p>
+          )}
         </div>
 
         {/* Content Disclosure */}
@@ -286,36 +282,35 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
           )}
         </div>
 
-        {/* Consent Declaration */}
-        <div className="bg-muted/50 p-2 rounded text-[10px] text-muted-foreground flex gap-2">
-          <Info className="h-3 w-3 shrink-0 mt-0.5" />
-          <p>
-            {t("By posting, you agree to TikTok's")}{' '}
-            {brandedContentActive && (
-              <>
-                <a
-                  href="https://www.tiktok.com/legal/page/global/bc-policy/en"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-semibold text-primary hover:underline inline-flex items-center gap-0.5"
-                >
-                  {t('Branded Content Policy')} <ExternalLink className="h-2 w-2" />
-                </a>
-                {' '}{t('and')}{' '}
-              </>
-            )}
-            <a 
-              href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="font-semibold text-primary hover:underline inline-flex items-center gap-0.5"
-            >
-              {t('Music Usage Confirmation')} <ExternalLink className="h-2 w-2" />
-            </a>.
-          </p>
-        </div>
+        {/* User awareness (guideline 5d) */}
+        <p className="flex gap-2 rounded bg-muted/50 p-2 text-[10px] text-muted-foreground">
+          <Info className="mt-0.5 h-3 w-3 shrink-0" />
+          {t('After publishing, it may take a few minutes for your video to process and appear on your TikTok profile.')}
+        </p>
       </CardContent>
     </Card>
   );
 }
 
+
+/** Compliance declaration shown right before the publish button (TikTok guidelines 2 & 4). */
+export function TikTokConsent({ meta }: { meta?: TikTokMetadata }) {
+  const { t } = useTranslation();
+  const branded = !!meta?.content_disclosure_info?.brand_content;
+  const link = (href: string, label: string) => (
+    <a href={href} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">
+      {label}
+    </a>
+  );
+  return (
+    <p className="text-xs text-muted-foreground">
+      {t("By posting, you agree to TikTok's")}{' '}
+      {branded && (
+        <>
+          {link('https://www.tiktok.com/legal/page/global/bc-policy/en', t('Branded Content Policy'))} {t('and')}{' '}
+        </>
+      )}
+      {link('https://www.tiktok.com/legal/page/global/music-usage-confirmation/en', t('Music Usage Confirmation'))}.
+    </p>
+  );
+}

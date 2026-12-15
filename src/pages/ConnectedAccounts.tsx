@@ -12,6 +12,7 @@ import { PlatformIcons, PLATFORM_TILE, LIVE_PLATFORMS, UPCOMING_PLATFORMS } from
 import { cn } from '@/lib/utils';
 import { useOAuthErrorToast } from '@/hooks/useOAuthErrorToast';
 import { useWorkspaceId } from '@/contexts/WorkspaceContext';
+import { useCurrentWorkspace } from '@/contexts/WorkspaceContext';
 
 
 export default function ConnectedAccounts() {
@@ -20,6 +21,7 @@ export default function ConnectedAccounts() {
   const { data: accounts, isLoading } = useAccounts();
   const queryClient = useQueryClient();
   const wsId = useWorkspaceId();
+  const { can } = useCurrentWorkspace();
 
   const handleConnect = async (platform: Platform) => {
     try {
@@ -55,7 +57,9 @@ export default function ConnectedAccounts() {
         <div>
           <h1 className="text-2xl font-semibold sm:text-3xl">{t('Channels')}</h1>
           <p className="mt-1 text-muted-foreground">
-            {t('Connect the accounts PostFlow Pro will publish to.')}
+            {can.manageChannels
+              ? t('Connect the accounts PostFlow Pro will publish to.')
+              : t('Only the owner and admins of this workspace can connect or disconnect channels.')}
           </p>
         </div>
 
@@ -69,6 +73,7 @@ export default function ConnectedAccounts() {
                   account={getAccount(platform)}
                   onConnect={handleConnect}
                   onDisconnect={handleDisconnect}
+                  canManage={can.manageChannels}
                 />
               ))}
         </div>

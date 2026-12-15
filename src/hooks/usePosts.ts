@@ -31,6 +31,7 @@ function toPost(row: any): Post {
       : undefined,
     mediaId: row.media_id ?? undefined,
     tagIds: row.tag_ids ?? [],
+    createdBy: row.created_by ?? null,
     platformPosts: (row.platform_posts ?? []).map(toPlatformPost),
     scheduledAt: row.scheduled_at ?? undefined,
     createdAt: row.created_at,
@@ -136,7 +137,8 @@ export interface SavePostInput {
   platforms: Platform[];
   mediaId?: string | null;
   platformMetadata?: Record<string, unknown>;
-  mode: 'draft' | 'now' | 'schedule';
+  /** 'approval' submits a contributor's post for review (it never goes out by itself). */
+  mode: 'draft' | 'approval' | 'now' | 'schedule';
   scheduledAt?: string;
   tagIds?: string[];
 }
@@ -148,7 +150,8 @@ export function useSavePost() {
 
   return useMutation({
     mutationFn: async (input: SavePostInput) => {
-      const status = input.mode === 'draft' ? 'draft' : input.mode === 'schedule' ? 'scheduled' : 'publishing';
+      const status =
+        input.mode === 'draft' ? 'draft' : input.mode === 'approval' ? 'pending_approval' : input.mode === 'schedule' ? 'scheduled' : 'publishing';
       const row = {
         caption: input.caption,
         hashtags: input.hashtags,

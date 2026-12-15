@@ -29,6 +29,8 @@ interface ConnectionModeSelectorProps {
   account?: SocialAccount;
   onConnect: (platform: Platform) => void;
   onDisconnect: (accountId: string, platform: Platform) => void;
+  /** Owners and admins only; others see the status without buttons. */
+  canManage?: boolean;
 }
 
 export function ConnectionModeSelector({
@@ -36,6 +38,7 @@ export function ConnectionModeSelector({
   account,
   onConnect,
   onDisconnect,
+  canManage = true,
 }: ConnectionModeSelectorProps) {
   const { t } = useTranslation();
   const Icon = PlatformIcons[platform];
@@ -65,7 +68,7 @@ export function ConnectionModeSelector({
             <p className="mt-0.5 text-xs text-muted-foreground">{t('Not connected')}</p>
           )}
         </div>
-        {isConnected ? (
+        {!canManage ? null : isConnected ? (
           <Button
             variant="ghost"
             size="sm"

@@ -48,8 +48,8 @@ import { PostingScheduleEditor } from '@/components/composer/PostingScheduleEdit
 import { useProfile, useUpdateProfile, useDeleteAccount } from '@/hooks/useProfile';
 import { useStats } from '@/hooks/useStats';
 import { useAuth } from '@/contexts/AuthContext';
-import { useCurrentWorkspace } from '@/contexts/WorkspaceContext';
-import { inviteUrl, useCreateInvite, useInvites, useRemoveMember, useRevokeInvite, useWorkspaceMembers } from '@/hooks/useTeam';
+import { useCurrentWorkspace, type WorkspaceRole } from '@/contexts/WorkspaceContext';
+import { inviteUrl, useChangeRole, useCreateInvite, useInvites, useRemoveMember, useRevokeInvite, useWorkspaceMembers, type MemberRole } from '@/hooks/useTeam';
 import { format } from '@/lib/dates';
 import { useAccounts } from '@/hooks/useAccounts';
 import { usePostingSchedule, DEFAULT_SCHEDULE } from '@/hooks/usePostingSchedule';
@@ -416,14 +416,17 @@ function ChannelsSection() {
   const { data: accounts, isLoading } = useAccounts();
   const connected = (accounts ?? []).filter((a) => a.connected);
   const { t } = useTranslation();
+  const { can } = useCurrentWorkspace();
   return (
     <Block
       title="Channels"
       description="The Facebook Pages, Instagram and TikTok accounts PostFlow Pro can publish to."
       action={
-        <Button size="sm" onClick={() => navigate('/accounts')}>
-          <Plus className="h-4 w-4" /> {t('Connect channel')}
-        </Button>
+        can.manageChannels ? (
+          <Button size="sm" onClick={() => navigate('/accounts')}>
+            <Plus className="h-4 w-4" /> {t('Connect channel')}
+          </Button>
+        ) : undefined
       }
     >
       {isLoading ? (
@@ -664,14 +667,39 @@ function SnippetsSection() {
   );
 }
 
+const MEMBER_ROLES: MemberRole[] = ['admin', 'editor', 'contributor'];
+const ROLE_LABELS: Record<WorkspaceRole, string> = { owner: 'Owner', admin: 'Admin', editor: 'Editor', contributor: 'Contributor' };
+
+function RoleGuide() {
+  const { t } = useTranslation();
+  const rows: [string, string][] = [
+    ['Admin', 'Everything, including channels and the team.'],
+    ['Editor', 'Writes, schedules, publishes and approves posts.'],
+    ['Contributor', 'Writes posts and submits them for approval.'],
+  ];
+  return (
+    <div className="mb-4 grid gap-2 sm:grid-cols-3">
+      {rows.map(([role, text]) => (
+        <div key={role} className="rounded-xl bg-muted/60 px-3 py-2">
+          <p className="text-xs font-semibold">{t(role)}</p>
+          <p className="text-xs text-muted-foreground">{t(text)}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function TeamSection() {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const { workspaceId, current, switchWorkspace } = useCurrentWorkspace();
+  const { workspaceId, current, switchWorkspace, can } = useCurrentWorkspace();
   const isOwner = workspaceId === user?.id;
+  const manage = can.manageTeam;
   const { data: members, isLoading } = useWorkspaceMembers(workspaceId);
-  const { data: invites } = useInvites();
+  const { data: invites } = useInvites(manage);
   const createInvite = useCreateInvite();
+  const changeRole = useChangeRole();
+  const [inviteRole, setInviteRole] = useState<MemberRole>('editor');
   const revokeInvite = useRevokeInvite();
   const removeMember = useRemoveMember();
   const [newLink, setNewLink] = useState<string | null>(null);
@@ -682,7 +710,7 @@ function TeamSection() {
   };
   const onCreate = async () => {
     try {
-      const token = await createInvite.mutateAsync();
+      const token = await createInvite.mutateAsync(inviteRole);
       setNewLink(inviteUrl(token));
     } catch {
       toast.error(t('Could not create the invite link'));
@@ -695,17 +723,30 @@ function TeamSection() {
         title={isOwner ? 'Your team' : t('{{name}}’s team', { name: current?.name ?? '' })}
         description={
           isOwner
-            ? 'Invite people to work in your workspace. They share your channels, posts, ideas and media, and can publish on your behalf.'
+            ? 'Invite people to work in your workspace. Each role decides what they can do.'
             : 'You are a member of this workspace. You share its channels, posts, ideas and media.'
         }
         action={
-          isOwner ? (
-            <Button size="sm" onClick={onCreate} disabled={createInvite.isPending}>
-              {createInvite.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />} {t('Invite someone')}
-            </Button>
+          manage ? (
+            <div className="flex items-center gap-2">
+              <Select value={inviteRole} onValueChange={(v) => setInviteRole(v as MemberRole)}>
+                <SelectTrigger className="h-9 w-36 rounded-full" aria-label={t('Role')}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {MEMBER_ROLES.map((r) => (
+                    <SelectItem key={r} value={r}>{t(ROLE_LABELS[r])}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button size="sm" onClick={onCreate} disabled={createInvite.isPending}>
+                {createInvite.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />} {t('Invite someone')}
+              </Button>
+            </div>
           ) : undefined
         }
       >
+        <RoleGuide />
         {newLink && (
           <div className="mb-5 rounded-2xl bg-pastel-mint/60 p-4">
             <p className="text-sm font-semibold">{t('Send this link to the person you want to invite')}</p>
@@ -715,7 +756,9 @@ function TeamSection() {
                 <Copy className="h-4 w-4" /> {t('Copy')}
               </Button>
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">{t('Single-use link, valid for 7 days.')}</p>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {t('Single-use link, valid for 7 days.')} {t('Role: {{role}}', { role: t(ROLE_LABELS[inviteRole]) })}
+            </p>
           </div>
         )}
         {isLoading ? (
@@ -734,10 +777,33 @@ function TeamSection() {
                   </p>
                   {m.name && <p className="truncate text-xs text-muted-foreground">{m.email}</p>}
                 </div>
-                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
-                  {m.role === 'owner' ? t('Owner') : t('Member')}
-                </span>
-                {isOwner && m.role !== 'owner' && (
+                {manage && m.role !== 'owner' && m.userId !== user?.id ? (
+                  <Select
+                    value={m.role}
+                    onValueChange={async (v) => {
+                      try {
+                        await changeRole.mutateAsync({ ownerId: workspaceId!, memberId: m.userId, role: v as MemberRole });
+                        toast.success(t('Role updated'));
+                      } catch {
+                        toast.error(t('Could not change the role'));
+                      }
+                    }}
+                  >
+                    <SelectTrigger className="h-8 w-32 rounded-full text-xs" aria-label={t('Role')}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {MEMBER_ROLES.map((r) => (
+                        <SelectItem key={r} value={r}>{t(ROLE_LABELS[r])}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                    {t(ROLE_LABELS[m.role])}
+                  </span>
+                )}
+                {manage && m.role !== 'owner' && m.userId !== user?.id && (
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button variant="ghost" size="icon" className="h-9 w-9 hover:text-destructive" aria-label={t('Remove from team')}>
@@ -770,19 +836,19 @@ function TeamSection() {
             ))}
           </div>
         )}
-        {isOwner && members?.length === 1 && !newLink && (
+        {manage && members?.length === 1 && !newLink && (
           <p className="mt-3 text-sm text-muted-foreground">{t('No one else yet. Invite a teammate, a client or a freelancer.')}</p>
         )}
       </Block>
 
-      {isOwner && !!invites?.length && (
+      {manage && !!invites?.length && (
         <Block title="Pending invite links" description="Links that have not been used yet. Revoke one if it was sent to the wrong person.">
           <div className="divide-y divide-border/70 rounded-2xl border border-border/80">
             {invites.map((i) => (
               <div key={i.token} className="flex items-center gap-3 p-3">
                 <Link2 className="h-4 w-4 shrink-0 text-muted-foreground" />
                 <p className="min-w-0 flex-1 truncate text-sm">
-                  {t('Expires {{date}}', { date: format(new Date(i.expiresAt), 'd MMM, HH:mm') })}
+                  {t(ROLE_LABELS[i.role] ?? 'Editor')} · {t('Expires {{date}}', { date: format(new Date(i.expiresAt), 'd MMM, HH:mm') })}
                 </p>
                 <Button variant="ghost" size="sm" onClick={() => copy(inviteUrl(i.token))}>
                   <Copy className="h-4 w-4" /> {t('Copy')}

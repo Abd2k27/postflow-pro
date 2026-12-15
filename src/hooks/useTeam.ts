@@ -1,17 +1,21 @@
+import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCurrentWorkspace, type WorkspaceRole } from '@/contexts/WorkspaceContext';
 import { supabase } from '@/lib/supabase';
-import { useAuth } from '@/contexts/AuthContext';
 
 export interface TeamMember {
   userId: string;
   name: string;
   email: string;
-  role: 'owner' | 'admin' | 'member';
+  role: WorkspaceRole;
   joinedAt: string;
 }
 
+export type MemberRole = Exclude<WorkspaceRole, 'owner'>;
+
 export interface TeamInvite {
   token: string;
+  role: MemberRole;
   createdAt: string;
   expiresAt: string;
 }
@@ -38,34 +42,34 @@ export function useWorkspaceMembers(ownerId: string | null) {
   });
 }
 
-/** Pending invite links of the signed-in user's own workspace. */
-export function useInvites() {
-  const { user } = useAuth();
+/** Pending invite links of the active workspace (owner and admins). */
+export function useInvites(enabled = true) {
+  const { workspaceId } = useCurrentWorkspace();
   return useQuery({
-    queryKey: ['workspace-invites', user?.id],
+    queryKey: ['workspace-invites', workspaceId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('workspace_invites')
-        .select('token, created_at, expires_at')
-        .eq('owner_id', user!.id)
+        .select('token, role, created_at, expires_at')
+        .eq('owner_id', workspaceId!)
         .is('accepted_at', null)
         .gt('expires_at', new Date().toISOString())
         .order('created_at', { ascending: false });
       if (error) throw error;
-      return (data ?? []).map((i) => ({ token: i.token, createdAt: i.created_at, expiresAt: i.expires_at })) as TeamInvite[];
+      return (data ?? []).map((i) => ({ token: i.token, role: i.role, createdAt: i.created_at, expiresAt: i.expires_at })) as TeamInvite[];
     },
-    enabled: !!user,
+    enabled: !!workspaceId && enabled,
   });
 }
 
 export function useCreateInvite() {
-  const { user } = useAuth();
+  const { workspaceId } = useCurrentWorkspace();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async () => {
+    mutationFn: async (role: MemberRole) => {
       const { data, error } = await supabase
         .from('workspace_invites')
-        .insert({ owner_id: user!.id })
+        .insert({ owner_id: workspaceId!, role })
         .select('token')
         .single();
       if (error) throw error;
@@ -86,6 +90,24 @@ export function useRevokeInvite() {
   });
 }
 
+/** Owner / admins change a member's role (not their own). */
+export function useChangeRole() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ ownerId, memberId, role }: { ownerId: string; memberId: string; role: MemberRole }) => {
+      const { data, error } = await supabase
+        .from('workspace_members')
+        .update({ role })
+        .eq('owner_id', ownerId)
+        .eq('member_id', memberId)
+        .select('member_id');
+      if (error) throw error;
+      if (!data?.length) throw new Error('Not allowed');
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['workspace-members'] }),
+  });
+}
+
 /** The owner removes a member, or a member leaves (memberId = themselves). */
 export function useRemoveMember() {
   const qc = useQueryClient();
@@ -99,4 +121,11 @@ export function useRemoveMember() {
       qc.invalidateQueries({ queryKey: ['workspaces'] });
     },
   });
+}
+
+/** Display names of the active workspace's members, by user id (for "submitted by …"). */
+export function useMemberNames() {
+  const { workspaceId } = useCurrentWorkspace();
+  const { data } = useWorkspaceMembers(workspaceId);
+  return useMemo(() => new Map((data ?? []).map((m) => [m.userId, m.name || m.email])), [data]);
 }

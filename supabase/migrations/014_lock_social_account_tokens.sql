@@ -1,5 +1,4 @@
--- Apply ONLY after the new frontend (useAccounts without select('*')) and the updated edge
--- functions are live: then move this file to supabase/migrations/ and run `supabase db push`.
+-- Applied once the frontend that no longer selects token columns was live in production.
 --
 -- Workspace members can read the owner's social_accounts rows. Tokens must stay server-side:
 -- the browser may only read the non-secret columns, and only edge functions (service role) write.

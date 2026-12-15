@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   CalendarClock,
+  Undo2,
   ChevronDown,
   Clock,
   Hash,
@@ -28,7 +29,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { PlatformIcons, PLATFORM_TILE } from '@/components/PlatformIcon';
-import { TikTokSettings, type TikTokMetadata } from '@/components/TikTokSettings';
+import { TikTokConsent, TikTokSettings, type TikTokMetadata } from '@/components/TikTokSettings';
 import { YouTubeSettings, type YouTubeMetadata } from '@/components/YouTubeSettings';
 import { MetaSettings, type MetaMetadata } from '@/components/MetaSettings';
 import { TwitterSettings, type TwitterMetadata } from '@/components/TwitterSettings';
@@ -44,6 +45,9 @@ import { PostPreview } from './PostPreview';
 import { TagPicker } from '@/components/TagPicker';
 import { usePreferences, useSnippets } from '@/hooks/useWorkspace';
 import type { ComposerOptions } from './ComposerContext';
+import { useCurrentWorkspace } from '@/contexts/WorkspaceContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { useMemberNames } from '@/hooks/useTeam';
 
 type ScheduleMode = 'queue' | 'now' | 'custom';
 
@@ -89,6 +93,12 @@ export function ComposerDialog({
   );
   const initialDate = options.scheduledAt ?? (editing?.scheduledAt ? new Date(editing.scheduledAt) : undefined);
   const { prefs, timeFmt } = usePreferences();
+  const { can } = useCurrentWorkspace();
+  const { user } = useAuth();
+  const memberNames = useMemberNames();
+  // An approver opening a contributor's submission: approving = scheduling or publishing it.
+  const reviewing = editing?.status === 'pending_approval' && can.publish;
+  const submittedBy = editing?.createdBy && editing.createdBy !== user?.id ? memberNames.get(editing.createdBy) : null;
   const { t } = useTranslation();
   const [mode, setMode] = useState<ScheduleMode>(initialDate ? 'custom' : prefs.defaultPostingAction);
   const [tagIds, setTagIds] = useState<string[]>(editing?.tagIds ?? options.initialTagIds ?? []);
@@ -101,7 +111,7 @@ export function ComposerDialog({
   const { data: posts } = usePosts();
   const { data: schedule } = usePostingSchedule();
   const { data: library } = useMediaAssets();
-  const { data: tiktokCreatorInfo } = useTikTokCreatorInfo();
+  const { data: tiktokCreatorInfo, isError: tiktokUnavailable } = useTikTokCreatorInfo();
   const savePost = useSavePost();
   const uploadMedia = useUploadMedia();
 
@@ -165,6 +175,7 @@ export function ComposerDialog({
     if (selected.includes('tiktok')) {
       const meta = platformMetadata.tiktok as TikTokMetadata | undefined;
       if (media?.type !== 'video') return t('TikTok only supports videos. Add a video or unselect TikTok.');
+      if (tiktokUnavailable) return t('TikTok cannot accept a post from this account right now. Please try again later.');
       if (tiktokCreatorInfo?.daily_user_posting_limit?.remaining_posts === 0) return t('TikTok daily posting limit reached. Try again tomorrow.');
       if (!meta?.privacy_level) return t('Please select a privacy level for TikTok');
       const d = meta.content_disclosure_info;
@@ -191,7 +202,7 @@ export function ComposerDialog({
     return asset.id;
   };
 
-  const submit = async (kind: 'draft' | ScheduleMode) => {
+  const submit = async (kind: 'draft' | 'approval' | ScheduleMode, sentBack = false) => {
     if (kind !== 'draft') {
       const err = validate();
       if (err) return toast.error(err);
@@ -215,12 +226,13 @@ export function ComposerDialog({
         platforms: selected,
         mediaId,
         platformMetadata,
-        mode: kind === 'draft' ? 'draft' : kind === 'now' ? 'now' : 'schedule',
+        mode: kind === 'draft' ? 'draft' : kind === 'approval' ? 'approval' : kind === 'now' ? 'now' : 'schedule',
         scheduledAt: scheduledAt?.toISOString(),
         tagIds,
       });
       options.onSaved?.(saved.id);
-      if (kind === 'draft') toast.success(t('Draft saved'));
+      if (kind === 'draft') toast.success(sentBack ? t('Sent back to drafts') : t('Draft saved'));
+      else if (kind === 'approval') toast.success(t('Submitted for approval'));
       else if (kind === 'now') {
         toast.success(t('Publishing to {{count}} channel(s)…', { count: selected.length }));
         if (selected.includes('tiktok')) {
@@ -228,11 +240,21 @@ export function ComposerDialog({
         }
       } else toast.success(t('Scheduled for {{date}}', { date: format(scheduledAt!, `EEE d MMM, ${timeFmt}`) }));
       onOpenChange(false);
-      navigate(`/history?tab=${kind === 'draft' ? 'drafts' : kind === 'now' ? 'sent' : 'queue'}`);
+      navigate(`/history?tab=${kind === 'draft' ? 'drafts' : kind === 'approval' ? 'approvals' : kind === 'now' ? 'sent' : 'queue'}`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t('Could not save the post'));
     }
   };
+
+  const tiktokMeta = selected.includes('tiktok') ? (platformMetadata.tiktok as TikTokMetadata | undefined) : undefined;
+  const tiktokDisclosureMissing =
+    !!tiktokMeta?.content_disclosure_info && !tiktokMeta.content_disclosure_info.brand_organic && !tiktokMeta.content_disclosure_info.brand_content;
+  const tiktokBlocked = selected.includes('tiktok') && (tiktokUnavailable || tiktokDisclosureMissing);
+  const blockedReason = tiktokDisclosureMissing
+    ? t('You need to indicate if your content promotes yourself, a third party, or both.')
+    : tiktokUnavailable
+      ? t('TikTok cannot accept a post from this account right now. Please try again later.')
+      : undefined;
 
   const primaryLabel =
     mode === 'now'
@@ -480,10 +502,34 @@ export function ComposerDialog({
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/80 px-6 py-4">
-          <Button variant="ghost" onClick={() => submit('draft')} disabled={busy}>
-            {t('Save draft')}
-          </Button>
+        {selected.includes('tiktok') && media?.type === 'video' && (
+          <div className="border-t border-border/80 px-6 pt-3">
+            <TikTokConsent meta={tiktokMeta} />
+          </div>
+        )}
+        <div
+          className={cn('flex flex-wrap items-center justify-between gap-3 px-6 py-4', !(selected.includes('tiktok') && media?.type === 'video') && 'border-t border-border/80')}
+          title={blockedReason}
+        >
+          {reviewing ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-pastel-sun px-3 py-1 text-xs font-semibold">
+                {submittedBy ? t('Submitted by {{name}} for approval', { name: submittedBy }) : t('Waiting for approval')}
+              </span>
+              <Button variant="ghost" onClick={() => submit('draft', true)} disabled={busy}>
+                <Undo2 className="h-4 w-4" /> {t('Send back to drafts')}
+              </Button>
+            </div>
+          ) : (
+            <Button variant="ghost" onClick={() => submit('draft')} disabled={busy}>
+              {t('Save draft')}
+            </Button>
+          )}
+          {!can.publish ? (
+            <Button onClick={() => submit('approval')} disabled={busy || connected.length === 0 || tiktokBlocked}>
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} {t('Submit for approval')}
+            </Button>
+          ) : (
           <div className="flex flex-wrap items-center gap-2">
             {mode === 'custom' && (
               <input
@@ -497,7 +543,7 @@ export function ComposerDialog({
             <div className="flex">
               <Button
                 onClick={() => submit(mode)}
-                disabled={busy || connected.length === 0}
+                disabled={busy || connected.length === 0 || tiktokBlocked}
                 className="rounded-r-none pr-4"
               >
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : mode === 'now' ? <Send className="h-4 w-4" /> : <CalendarClock className="h-4 w-4" />}
@@ -534,6 +580,7 @@ export function ComposerDialog({
               </DropdownMenu>
             </div>
           </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

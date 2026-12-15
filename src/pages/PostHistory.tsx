@@ -23,9 +23,13 @@ import { DEFAULT_SCHEDULE, slotsForDay, usePostingSchedule } from '@/hooks/usePo
 import { TagList, TagPicker } from '@/components/TagPicker';
 import { usePreferences } from '@/hooks/useWorkspace';
 import { PLATFORM_CONFIG, type Platform, type Post } from '@/types/post';
+import { useCurrentWorkspace } from '@/contexts/WorkspaceContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { useMemberNames } from '@/hooks/useTeam';
 
 const TABS: { id: PublishTab; label: string; empty: string }[] = [
   { id: 'queue', label: 'Queue', empty: 'Nothing scheduled yet. Plan a post and it will wait here until it goes out.' },
+  { id: 'approvals', label: 'Approvals', empty: 'Nothing to approve. Posts submitted by contributors wait here until someone approves them.' },
   { id: 'drafts', label: 'Drafts', empty: 'No drafts. Drafts you save from the editor will show up here.' },
   { id: 'sent', label: 'Sent', empty: 'Nothing sent yet. Published posts and their status appear here.' },
 ];
@@ -52,13 +56,21 @@ function PostRow({
   const navigate = useNavigate();
   const { openComposer } = useComposer();
   const failed = post.platformPosts.some((pp) => pp.status === 'failed');
-  const editable = post.status === 'draft' || post.status === 'scheduled';
+  const { can } = useCurrentWorkspace();
+  const { user } = useAuth();
+  const names = useMemberNames();
+  const mine = !post.createdBy || post.createdBy === user?.id;
+  const unsent = post.status === 'draft' || post.status === 'pending_approval' || post.status === 'scheduled';
+  // Contributors only edit and delete their own drafts / submissions (the database enforces the same rule).
+  const editable = unsent && (can.publish || (mine && post.status !== 'scheduled'));
+  const deletable = can.publish || (mine && (post.status === 'draft' || post.status === 'pending_approval'));
+  const author = post.createdBy && post.createdBy !== user?.id ? names.get(post.createdBy) : null;
   const { timeFmt } = usePreferences();
   const { t } = useTranslation();
   return (
     <div className="group flex items-start gap-4 rounded-2xl border border-border/80 bg-card p-4 shadow-soft transition hover:shadow-lift">
       <span className="w-16 shrink-0 pt-0.5 text-sm font-semibold text-muted-foreground">
-        {post.status === 'draft' ? t('Draft') : format(postDate(post), timeFmt)}
+        {post.status === 'draft' ? t('Draft') : post.status === 'pending_approval' ? t('To approve') : format(postDate(post), timeFmt)}
       </span>
       <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-muted">
         {post.media ? <MediaThumb media={post.media} className="h-full w-full" /> : null}
@@ -71,6 +83,7 @@ function PostRow({
         {post.hashtags.length > 0 && (
           <p className="mt-1 truncate text-xs text-primary">{post.hashtags.map((h) => (h.startsWith('#') ? h : `#${h}`)).join(' ')}</p>
         )}
+        {author && <p className="mt-1 text-xs text-muted-foreground">{t('By {{name}}', { name: author })}</p>}
         <TagList ids={post.tagIds} className="mt-2" />
         <div className="mt-2 flex flex-wrap gap-2">
           {post.platformPosts.map((pp) => {
@@ -96,21 +109,23 @@ function PostRow({
             <Eye className="h-4 w-4" />
           </Button>
         )}
-        {failed && (
+        {failed && can.publish && (
           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onRetry(post.id)} title={t('Retry failed channels')}>
             <RotateCcw className="h-4 w-4" />
           </Button>
         )}
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8 hover:text-destructive"
-          onClick={() => onDelete(post.id)}
-          disabled={deleting}
-          title={t('Delete')}
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
+        {deletable && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 hover:text-destructive"
+            onClick={() => onDelete(post.id)}
+            disabled={deleting}
+            title={t('Delete')}
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -148,6 +163,7 @@ export default function PostHistory() {
   const deletePost = useDeletePost();
   const { openComposer } = useComposer();
   const { t } = useTranslation();
+  const { can } = useCurrentWorkspace();
 
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -165,7 +181,7 @@ export default function PostHistory() {
     [posts, channel, tagFilter]
   );
   const counts = useMemo(() => {
-    const c: Record<PublishTab, number> = { queue: 0, drafts: 0, sent: 0 };
+    const c: Record<PublishTab, number> = { queue: 0, approvals: 0, drafts: 0, sent: 0 };
     filtered.forEach((p) => c[postTab(p)]++);
     return c;
   }, [filtered]);
@@ -265,7 +281,7 @@ export default function PostHistory() {
                 </button>
               ))}
             </div>
-            <PostingScheduleEditor />
+            {can.publish && <PostingScheduleEditor />}
             <Button size="sm" onClick={() => openComposer()}>
               <Plus className="h-4 w-4" /> {t('New post')}
             </Button>
@@ -276,7 +292,7 @@ export default function PostHistory() {
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border/80">
           {view === 'list' ? (
             <div className="flex gap-5">
-              {TABS.map((tb) => (
+              {TABS.filter((tb) => tb.id !== 'approvals' || counts.approvals > 0 || !can.publish || tab === 'approvals').map((tb) => (
                 <button
                   key={tb.id}
                   onClick={() => setParam('tab', tb.id)}
