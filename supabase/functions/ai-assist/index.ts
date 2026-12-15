@@ -36,14 +36,26 @@ const RULES = [
   'Never invent facts, prices, dates or promises that are not in the input.',
 ].join(' ');
 
-async function callGemini(key: string, model: string, task: string, text: string) {
+async function callGemini(key: string, model: string, task: string, text: string): Promise<Response> {
+  try {
+    return await fetchGemini(key, model, task, text);
+  } catch (e) {
+    console.error('Gemini call failed', model, (e as Error).name);
+    return new Response(null, { status: 504 });
+  }
+}
+
+function fetchGemini(key: string, model: string, task: string, text: string) {
   return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
+    // Short posts never need long: give up after 20s and fall back / report.
+    signal: AbortSignal.timeout(20_000),
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: `You are a social media copywriter. ${RULES}` }] },
       contents: [{ role: 'user', parts: [{ text: `${task}\n\nInput:\n${text}` }] }],
-      generationConfig: { temperature: 0.7, maxOutputTokens: 1024 },
+      // No "thinking" for short copywriting: much faster and stays in the free quota.
+      generationConfig: { temperature: 0.7, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } },
     }),
   });
 }
@@ -77,12 +89,18 @@ serve(async (req) => {
     const preferred = Deno.env.get('GEMINI_MODEL') || 'gemini-flash-latest';
     let res = await callGemini(key, preferred, task, text);
     // Fall back to the lighter model if the main one is unavailable or out of free quota.
-    if (!res.ok && [404, 429, 503].includes(res.status) && preferred !== 'gemini-flash-lite-latest') {
+    if (!res.ok && [404, 429, 503, 504].includes(res.status) && preferred !== 'gemini-flash-lite-latest') {
       res = await callGemini(key, 'gemini-flash-lite-latest', task, text);
     }
     if (!res.ok) {
-      console.error('Gemini error', res.status, await res.text());
-      return json({ error: res.status === 429 ? 'The AI Assistant is busy. Try again in a minute.' : 'The AI Assistant is not available right now.' }, 502);
+      console.error('Gemini error', res.status, res.body ? (await res.text()).slice(0, 500) : '');
+      return json(
+        {
+          error: res.status === 429 ? 'The AI Assistant is busy. Try again in a minute.' : 'The AI Assistant is not available right now.',
+          code: res.status,
+        },
+        502
+      );
     }
     const data = await res.json();
     const out: string = (data.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? '').join('').trim();
