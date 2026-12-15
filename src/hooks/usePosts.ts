@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
-import { useAuth } from '@/contexts/AuthContext';
+import { useWorkspaceId } from '@/contexts/WorkspaceContext';
 import type { Post, PlatformPost, Platform } from '@/types/post';
 
 function toPlatformPost(row: any): PlatformPost {
@@ -10,6 +10,7 @@ function toPlatformPost(row: any): PlatformPost {
     platformPostId: row.platform_post_id ?? undefined,
     errorMessage: row.error_message ?? undefined,
     publishedAt: row.published_at ?? undefined,
+    metadata: row.metadata ?? {},
   };
 }
 
@@ -28,6 +29,8 @@ function toPost(row: any): Post {
           thumbnailUrl: row.media_asset.thumbnail_url ?? undefined,
         }
       : undefined,
+    mediaId: row.media_id ?? undefined,
+    tagIds: row.tag_ids ?? [],
     platformPosts: (row.platform_posts ?? []).map(toPlatformPost),
     scheduledAt: row.scheduled_at ?? undefined,
     createdAt: row.created_at,
@@ -36,10 +39,10 @@ function toPost(row: any): Post {
 }
 
 export function usePosts() {
-  const { user } = useAuth();
+  const wsId = useWorkspaceId();
 
   return useQuery({
-    queryKey: ['posts', user?.id],
+    queryKey: ['posts', wsId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('posts')
@@ -48,12 +51,12 @@ export function usePosts() {
           platform_posts (*),
           media_asset:media_assets!posts_media_id_fkey (*)
         `)
-        .eq('user_id', user!.id)
+        .eq('user_id', wsId!)
         .order('created_at', { ascending: false });
       if (error) throw error;
       return (data ?? []).map(toPost);
     },
-    enabled: !!user,
+    enabled: !!wsId,
   });
 }
 
@@ -71,7 +74,7 @@ interface CreatePostResult {
 }
 
 export function useCreatePost() {
-  const { user } = useAuth();
+  const wsId = useWorkspaceId();
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -81,7 +84,7 @@ export function useCreatePost() {
       const { data: post, error: postError } = await supabase
         .from('posts')
         .insert({
-          user_id: user!.id,
+          user_id: wsId!,
           caption: input.caption,
           hashtags: input.hashtags,
           media_id: input.mediaId ?? null,
@@ -125,6 +128,76 @@ export function useCreatePost() {
   });
 }
 
+export interface SavePostInput {
+  /** Existing draft or scheduled post to update; omit to create. */
+  id?: string;
+  caption: string;
+  hashtags: string[];
+  platforms: Platform[];
+  mediaId?: string | null;
+  platformMetadata?: Record<string, unknown>;
+  mode: 'draft' | 'now' | 'schedule';
+  scheduledAt?: string;
+  tagIds?: string[];
+}
+
+/** Create or update a post as a draft, an immediate publish, or a scheduled post. */
+export function useSavePost() {
+  const wsId = useWorkspaceId();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (input: SavePostInput) => {
+      const status = input.mode === 'draft' ? 'draft' : input.mode === 'schedule' ? 'scheduled' : 'publishing';
+      const row = {
+        caption: input.caption,
+        hashtags: input.hashtags,
+        media_id: input.mediaId ?? null,
+        scheduled_at: input.mode === 'schedule' ? input.scheduledAt ?? null : null,
+        status,
+        tag_ids: input.tagIds ?? [],
+      };
+
+      let postId = input.id;
+      if (postId) {
+        // Remove channels first: the delete policy only allows it while the post is still a draft/scheduled.
+        const { error: delError } = await supabase.from('platform_posts').delete().eq('post_id', postId);
+        if (delError) throw delError;
+        const { error } = await supabase.from('posts').update(row).eq('id', postId);
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase
+          .from('posts')
+          .insert({ ...row, user_id: wsId! })
+          .select('id')
+          .single();
+        if (error) throw error;
+        postId = data.id;
+      }
+
+      if (input.platforms.length > 0) {
+        const { error } = await supabase.from('platform_posts').insert(
+          input.platforms.map((platform) => ({
+            post_id: postId,
+            platform,
+            status: 'pending' as const,
+            metadata: input.platformMetadata?.[platform] ?? {},
+          }))
+        );
+        if (error) throw error;
+      }
+
+      if (input.mode === 'now' && input.platforms.length > 0) {
+        supabase.functions.invoke('publish-post', { body: { post_id: postId } });
+      }
+      return { id: postId! };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['posts'] });
+      queryClient.invalidateQueries({ queryKey: ['stats'] });
+    },
+  });
+}
 
 export function useDeletePost() {
   const queryClient = useQueryClient();

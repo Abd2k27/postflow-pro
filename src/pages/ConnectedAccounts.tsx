@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { DashboardLayout } from '@/components/DashboardLayout';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ConnectionModeSelector } from '@/components/ConnectionModeSelector';
@@ -6,26 +7,29 @@ import { useAccounts } from '@/hooks/useAccounts';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Info } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { ShieldCheck } from 'lucide-react';
+import { PlatformIcons, PLATFORM_TILE, LIVE_PLATFORMS, UPCOMING_PLATFORMS } from '@/components/PlatformIcon';
+import { cn } from '@/lib/utils';
 import { useOAuthErrorToast } from '@/hooks/useOAuthErrorToast';
+import { useWorkspaceId } from '@/contexts/WorkspaceContext';
 
-const ALL_PLATFORMS: Platform[] = ['twitter', 'instagram', 'facebook', 'tiktok', 'youtube'];
 
 export default function ConnectedAccounts() {
+  const { t } = useTranslation();
   useOAuthErrorToast();
   const { data: accounts, isLoading } = useAccounts();
   const queryClient = useQueryClient();
+  const wsId = useWorkspaceId();
 
   const handleConnect = async (platform: Platform) => {
     try {
-      const { data, error } = await supabase.functions.invoke(`connect-${platform}`);
+      const { data, error } = await supabase.functions.invoke(`connect-${platform}`, { body: { workspace_id: wsId } });
       if (error) throw error;
       if (data?.url) {
         window.location.href = data.url;
       }
     } catch {
-      toast.error(`Failed to connect ${PLATFORM_CONFIG[platform].label}`);
+      toast.error(t('Failed to connect {{platform}}', { platform: PLATFORM_CONFIG[platform].label }));
     }
   };
 
@@ -35,10 +39,10 @@ export default function ConnectedAccounts() {
         body: { account_id: accountId },
       });
       if (error) throw error;
-      toast.success(`Disconnected ${PLATFORM_CONFIG[platform].label}`);
+      toast.success(t('Disconnected {{platform}}', { platform: PLATFORM_CONFIG[platform].label }));
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
     } catch {
-      toast.error(`Failed to disconnect ${PLATFORM_CONFIG[platform].label}`);
+      toast.error(t('Failed to disconnect {{platform}}', { platform: PLATFORM_CONFIG[platform].label }));
     }
   };
 
@@ -47,18 +51,18 @@ export default function ConnectedAccounts() {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto max-w-3xl space-y-6">
+      <div className="mx-auto max-w-4xl space-y-8">
         <div>
-          <h1 className="text-2xl font-bold">Connected Accounts</h1>
+          <h1 className="text-2xl font-semibold sm:text-3xl">{t('Channels')}</h1>
           <p className="mt-1 text-muted-foreground">
-            Manage your social media connections
+            {t('Connect the accounts PostFlow Pro will publish to.')}
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 xl:grid-cols-2">
           {isLoading
-            ? [1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-52 w-full" />)
-            : ALL_PLATFORMS.map((platform) => (
+            ? LIVE_PLATFORMS.map((p) => <Skeleton key={p} className="h-40 w-full rounded-xl" />)
+            : LIVE_PLATFORMS.map((platform) => (
                 <ConnectionModeSelector
                   key={platform}
                   platform={platform}
@@ -69,24 +73,32 @@ export default function ConnectedAccounts() {
               ))}
         </div>
 
-        {/* Meta Reviewer Information Section */}
-        <Alert className="mt-8 border-blue-200 bg-blue-50/50">
-          <Info className="h-4 w-4 text-blue-600" />
-          <AlertTitle className="text-blue-800">Meta Reviewer Information</AlertTitle>
-          <AlertDescription className="text-blue-700 text-xs space-y-2 mt-2">
-            <p>
-              This application uses <strong>Facebook Login for Business</strong> to allow users to connect their Facebook Pages and Instagram Business accounts.
-            </p>
-            <ul className="list-disc pl-4 space-y-1">
-              <li><strong>pages_manage_posts:</strong> Used to publish content to the selected Facebook Page feed.</li>
-              <li><strong>instagram_content_publish:</strong> Used to publish Reels and Media to Instagram Business accounts.</li>
-              <li><strong>pages_show_list & instagram_basic:</strong> Used to identify and list the available Pages/Accounts for the user.</li>
-            </ul>
-            <p className="pt-2 italic">
-              All connections are performed via secure OAuth 2.0 flow. PostFlow Pro does not store user passwords.
-            </p>
-          </AlertDescription>
-        </Alert>
+        <div>
+          <h2 className="text-sm font-medium text-muted-foreground">{t('Coming soon')}</h2>
+          <div className="mt-3 flex flex-wrap gap-3">
+            {UPCOMING_PLATFORMS.map((platform) => {
+              const Icon = PlatformIcons[platform];
+              return (
+                <div
+                  key={platform}
+                  className="flex items-center gap-2.5 rounded-xl border border-dashed border-border px-3 py-2 text-sm text-muted-foreground"
+                >
+                  <span className={cn('flex h-7 w-7 items-center justify-center rounded-lg opacity-70', PLATFORM_TILE[platform])}>
+                    <Icon className="h-3.5 w-3.5" />
+                  </span>
+                  {PLATFORM_CONFIG[platform].label}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex items-start gap-3 rounded-xl bg-muted/60 p-4 text-sm">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+          <p className="text-muted-foreground">
+            {t("Connections use each platform's official OAuth sign-in. PostFlow Pro never sees your passwords, and you can disconnect at any time — access is revoked immediately.")}
+          </p>
+        </div>
       </div>
     </DashboardLayout>
   );

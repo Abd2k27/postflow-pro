@@ -1,5 +1,7 @@
+import { useTranslation } from 'react-i18next';
 import { DashboardLayout } from '@/components/DashboardLayout';
 import { Card, CardContent } from '@/components/ui/card';
+import { MediaThumb } from '@/components/MediaThumb';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMediaAssets, useUploadMedia, useDeleteMedia } from '@/hooks/useMediaAssets';
@@ -9,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { useState } from 'react';
 
 export default function MediaLibrary() {
+  const { t } = useTranslation();
   const { data: assets, isLoading } = useMediaAssets();
   const uploadMedia = useUploadMedia();
   const deleteMedia = useDeleteMedia();
@@ -17,9 +20,9 @@ export default function MediaLibrary() {
   const handleFile = async (file: File) => {
     try {
       await uploadMedia.mutateAsync(file);
-      toast.success('Media uploaded');
+      toast.success(t('Media uploaded'));
     } catch (err: any) {
-      toast.error(err.message ?? 'Upload failed');
+      toast.error(err.message ?? t('Upload failed'));
     }
   };
 
@@ -33,9 +36,9 @@ export default function MediaLibrary() {
   const handleDelete = async (id: string, storagePath: string) => {
     try {
       await deleteMedia.mutateAsync({ id, storagePath });
-      toast.success('Media deleted');
+      toast.success(t('Media deleted'));
     } catch {
-      toast.error('Failed to delete');
+      toast.error(t('Failed to delete'));
     }
   };
 
@@ -43,8 +46,8 @@ export default function MediaLibrary() {
     <DashboardLayout>
       <div className="mx-auto max-w-5xl space-y-6">
         <div>
-          <h1 className="text-2xl font-bold">Media Library</h1>
-          <p className="mt-1 text-muted-foreground">Your uploaded images and videos</p>
+          <h1 className="text-2xl font-semibold sm:text-3xl">{t('Media Library')}</h1>
+          <p className="mt-1 text-muted-foreground">{t('Your uploaded images and videos')}</p>
         </div>
 
         {/* Upload area */}
@@ -59,8 +62,8 @@ export default function MediaLibrary() {
         >
           <Upload className="h-8 w-8 text-muted-foreground" />
           <div>
-            <p className="text-sm font-medium">Drop files here or click to upload</p>
-            <p className="mt-1 text-xs text-muted-foreground">Images or Videos (max 100MB)</p>
+            <p className="text-sm font-medium">{t('Drop files here or click to upload')}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t('Images or Videos (max 100MB)')}</p>
           </div>
           <input
             type="file"
@@ -82,17 +85,7 @@ export default function MediaLibrary() {
             {assets.map((asset) => (
               <Card key={asset.id} className="group relative overflow-hidden">
                 <CardContent className="p-0">
-                  {asset.type === 'image' ? (
-                    <img
-                      src={asset.thumbnailUrl ?? asset.url}
-                      alt={asset.name}
-                      className="aspect-square w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex aspect-square items-center justify-center bg-muted">
-                      <Video className="h-10 w-10 text-muted-foreground" />
-                    </div>
-                  )}
+                  <MediaThumb media={asset} className="aspect-square w-full" />
                   <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity group-hover:opacity-100">
                     <div className="flex w-full items-center justify-between p-3">
                       <div className="min-w-0">
@@ -118,9 +111,9 @@ export default function MediaLibrary() {
         ) : (
           <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed py-20 text-center">
             <ImageIcon className="mb-3 h-10 w-10 text-muted-foreground" />
-            <p className="text-muted-foreground">No media uploaded yet</p>
+            <p className="text-muted-foreground">{t('No media uploaded yet')}</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Upload media or create posts with attachments
+              {t('Upload media or create posts with attachments')}
             </p>
           </div>
         )}

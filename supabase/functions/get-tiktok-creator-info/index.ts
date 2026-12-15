@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { resolveWorkspace } from '../_shared/workspace.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -19,11 +20,15 @@ serve(async (req) => {
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) throw new Error('Unauthorized');
 
-    // Get TikTok account
-    const { data: account, error: accountError } = await supabase
+    const body = await req.json().catch(() => ({}));
+    const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const ownerId = await resolveWorkspace(admin, user.id, body.workspace_id);
+
+    // Get the workspace's TikTok account
+    const { data: account, error: accountError } = await admin
       .from('social_accounts')
       .select('*')
-      .eq('user_id', user.id)
+      .eq('user_id', ownerId)
       .eq('platform', 'tiktok')
       .eq('connected', true)
       .single();

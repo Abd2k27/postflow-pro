@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import i18n from '@/i18n';
 
 /** Shows the error returned by oauth-callback (?error=...) once, then removes it from the URL. */
 export function useOAuthErrorToast() {
@@ -9,7 +10,7 @@ export function useOAuthErrorToast() {
 
   useEffect(() => {
     if (!error) return;
-    toast.error(`Account connection failed: ${error}`);
+    toast.error(i18n.t('Account connection failed: {{error}}', { error }));
     const next = new URLSearchParams(searchParams);
     next.delete('error');
     setSearchParams(next, { replace: true });

@@ -1,150 +1,364 @@
+import { useTranslation } from 'react-i18next';
+import { useMemo, useState } from 'react';
+import { addDays, differenceInCalendarWeeks, isSameDay, startOfDay, startOfWeek } from 'date-fns';
+import { format } from '@/lib/dates';
+import { useNavigate } from 'react-router-dom';
+import { useComposer } from '@/components/composer/ComposerContext';
+import { DEFAULT_SCHEDULE, slotsForDay, usePostingSchedule } from '@/hooks/usePostingSchedule';
+import { usePreferences } from '@/hooks/useWorkspace';
+import {
+  ArrowRight,
+  CalendarClock,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Flame,
+  Image as ImageIcon,
+  Link2,
+  PenLine,
+  Plus,
+  Send,
+  Target,
+} from 'lucide-react';
 import { DashboardLayout } from '@/components/DashboardLayout';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBadge } from '@/components/StatusBadge';
-import { PlatformIcons } from '@/components/PlatformIcon';
-import { PLATFORM_CONFIG } from '@/types/post';
+import { MediaThumb } from '@/components/MediaThumb';
+import { PlatformIcons, PLATFORM_TILE } from '@/components/PlatformIcon';
 import { usePosts } from '@/hooks/usePosts';
-import { useStats } from '@/hooks/useStats';
 import { useAccounts } from '@/hooks/useAccounts';
-import {
-  CheckCircle2,
-  XCircle,
-  Clock,
-  ArrowRight,
-  Layers,
-} from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useProfile } from '@/hooks/useProfile';
+import { useMediaAssets } from '@/hooks/useMediaAssets';
+import { postDate, postTab } from '@/lib/postDate';
+import { cn } from '@/lib/utils';
+
+const WEEKLY_GOAL = 3;
+
+function Panel({ title, icon: Icon, action, children, className }: {
+  title: string;
+  icon: React.ComponentType<{ className?: string }>;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={cn('rounded-2xl border border-border/80 bg-card p-5 shadow-soft', className)}>
+      <header className="mb-4 flex items-center justify-between">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <Icon className="h-4 w-4 text-muted-foreground" /> {title}
+        </h2>
+        {action}
+      </header>
+      {children}
+    </section>
+  );
+}
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const { openComposer } = useComposer();
+  const { data: schedule } = usePostingSchedule();
+  const { timeFmt } = usePreferences();
+  const { t } = useTranslation();
+  const go = (to: string) => (to === '/compose' ? openComposer() : navigate(to));
   const { data: posts, isLoading: postsLoading } = usePosts();
-  const { data: stats, isLoading: statsLoading } = useStats();
-  const { data: accounts, isLoading: accountsLoading } = useAccounts();
+  const { data: accounts } = useAccounts();
+  const { data: profile } = useProfile();
+  const { data: media } = useMediaAssets();
 
-  const statCards = [
-    { label: 'Total Posts', value: stats?.totalPosts ?? 0, icon: Layers, color: 'text-primary' },
-    { label: 'Successful', value: stats?.successfulPosts ?? 0, icon: CheckCircle2, color: 'text-success' },
-    { label: 'Failed', value: stats?.failedPosts ?? 0, icon: XCircle, color: 'text-destructive' },
-    { label: 'Scheduled', value: stats?.scheduledPosts ?? 0, icon: Clock, color: 'text-warning' },
+  const connected = accounts?.filter((a) => a.connected) ?? [];
+  const firstName = profile?.displayName?.split(' ')[0];
+  const now = new Date();
+  const hour = now.getHours();
+  const greeting = hour < 12 ? t('Good morning') : hour < 18 ? t('Good afternoon') : t('Good evening');
+
+  /* ---------- Getting started ---------- */
+  const steps = [
+    {
+      id: 'connect',
+      label: t('Connect a channel'),
+      done: connected.length > 0,
+      icon: Link2,
+      text: t('Pick where you post — your Facebook Page, Instagram or TikTok. PostFlow Pro publishes there for you.'),
+      cta: t('Connect a channel'),
+      to: '/accounts',
+    },
+    {
+      id: 'post',
+      label: t('Create your first post'),
+      done: (posts?.length ?? 0) > 0,
+      icon: PenLine,
+      text: t('Write a caption, add a photo or video and send it out in one click.'),
+      cta: t('Create a post'),
+      to: '/compose',
+    },
+    {
+      id: 'multi',
+      label: t('Post to two channels at once'),
+      done: (posts ?? []).some((p) => p.platformPosts.length >= 2),
+      icon: Send,
+      text: t('Select several channels in the editor to share the same post everywhere.'),
+      cta: t('Create a post'),
+      to: '/compose',
+    },
+    {
+      id: 'schedule',
+      label: t('Schedule a post'),
+      done: (posts ?? []).some((p) => !!p.scheduledAt),
+      icon: CalendarClock,
+      text: t('Add a post to your queue: it goes out at your next free posting slot.'),
+      cta: t('Schedule a post'),
+      to: '/compose',
+    },
+    {
+      id: 'media',
+      label: t('Upload to your media library'),
+      done: (media?.length ?? 0) > 0,
+      icon: ImageIcon,
+      text: t('Keep your photos and videos in one place so they are ready for your next post.'),
+      cta: t('Open media library'),
+      to: '/media',
+    },
+  ];
+  const doneCount = steps.filter((s) => s.done).length;
+  const firstOpen = steps.find((s) => !s.done)?.id ?? steps[0].id;
+  const [selected, setSelected] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState(false);
+  const active = steps.find((s) => s.id === (selected ?? firstOpen))!;
+
+  /* ---------- Scorecard ---------- */
+  const score = useMemo(() => {
+    const list = posts ?? [];
+    const sent = list.filter((p) => postTab(p) === 'sent');
+    const weekStart = startOfWeek(now, { weekStartsOn: 1 });
+    const thisWeek = list.filter((p) => postTab(p) !== 'drafts' && postDate(p) >= weekStart && postDate(p) < addDays(weekStart, 7)).length;
+
+    const weeks = new Set(sent.map((p) => differenceInCalendarWeeks(now, postDate(p), { weekStartsOn: 1 })));
+    let streak = 0;
+    let w = weeks.has(0) ? 0 : 1; // the current week can still be completed
+    while (weeks.has(w)) {
+      streak++;
+      w++;
+    }
+
+    const attempts = list.flatMap((p) => p.platformPosts).filter((pp) => pp.status === 'published' || pp.status === 'failed');
+    const successRate = attempts.length ? Math.round((attempts.filter((a) => a.status === 'published').length / attempts.length) * 100) : null;
+    return { streak, thisWeek, goalPct: Math.min(100, Math.round((thisWeek / WEEKLY_GOAL) * 100)), successRate };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [posts]);
+
+  /* ---------- Up next ---------- */
+  const upNext = [0, 1, 2].map((i) => {
+    const day = addDays(startOfDay(now), i + 1);
+    return {
+      day,
+      posts: (posts ?? []).filter((p) => postTab(p) === 'queue' && isSameDay(postDate(p), day)),
+    };
+  });
+  const recent = (posts ?? []).filter((p) => postTab(p) === 'sent').slice(0, 4);
+
+  const cards = [
+    { label: t('Week streak'), value: `${score.streak}`, hint: score.streak === 1 ? t('week in a row') : t('weeks in a row'), icon: Flame, bg: 'bg-pastel-mint' },
+    { label: t('Posting goal'), value: `${score.goalPct}%`, hint: t('{{done}}/{{goal}} posts this week', { done: score.thisWeek, goal: WEEKLY_GOAL }), icon: Target, bg: 'bg-pastel-sun' },
+    { label: t('Success rate'), value: score.successRate === null ? '—' : `${score.successRate}%`, hint: t('of posts published without errors'), icon: CheckCircle2, bg: 'bg-pastel-lilac' },
   ];
 
   return (
     <DashboardLayout>
-      <div className="mx-auto max-w-6xl space-y-8">
-        <div>
-          <h1 className="text-2xl font-bold">Dashboard</h1>
-          <p className="mt-1 text-muted-foreground">
-            Overview of your publishing activity
-          </p>
+      <div className="mx-auto max-w-6xl space-y-6">
+        {/* Header */}
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold sm:text-3xl">
+              👋 {greeting}{firstName ? `, ${firstName}` : ''}!
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">{format(now, t('EEE, MMM d yyyy')).replace(/^./, (c) => c.toUpperCase())}</p>
+          </div>
         </div>
 
-        {/* Stats */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {statCards.map((stat) => (
-            <Card key={stat.label}>
-              <CardContent className="flex items-center gap-4 p-5">
-                <div className={`rounded-lg bg-muted p-2.5 ${stat.color}`}>
-                  <stat.icon className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">{stat.label}</p>
-                  {statsLoading ? (
-                    <Skeleton className="mt-1 h-7 w-12" />
+        {/* Getting started */}
+        {doneCount < steps.length && (
+          <section className="rounded-2xl border border-border/80 bg-card shadow-soft">
+            <button
+              onClick={() => setCollapsed((c) => !c)}
+              className="flex w-full items-center justify-between px-5 py-4 text-left"
+            >
+              <span className="text-sm font-semibold">{t('Get started with PostFlow Pro')}</span>
+              <span className="flex items-center gap-3 text-xs text-muted-foreground">
+                {t('{{done}}/{{total}} completed', { done: doneCount, total: steps.length })}
+                <ChevronDown className={cn('h-4 w-4 transition-transform', collapsed && '-rotate-90')} />
+              </span>
+            </button>
+            {!collapsed && (
+              <div className="grid gap-4 border-t border-border/80 p-5 md:grid-cols-[minmax(0,240px)_1fr]">
+                <ol className="space-y-1">
+                  {steps.map((s) => (
+                    <li key={s.id}>
+                      <button
+                        onClick={() => setSelected(s.id)}
+                        className={cn(
+                          'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition-colors',
+                          active.id === s.id ? 'bg-muted font-semibold' : 'hover:bg-muted/60',
+                          s.done && 'text-muted-foreground line-through'
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border',
+                            s.done ? 'border-success bg-success text-white' : 'border-muted-foreground/40'
+                          )}
+                        >
+                          {s.done && <Check className="h-3 w-3" />}
+                        </span>
+                        {s.label}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+                <div className="flex flex-col justify-between gap-6 rounded-2xl bg-pastel-sky/50 p-6 sm:flex-row sm:items-center">
+                  <div className="max-w-md">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-card shadow-soft">
+                      <active.icon className="h-5 w-5" />
+                    </span>
+                    <h3 className="mt-4 text-lg font-semibold">{active.label}</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">{active.text}</p>
+                  </div>
+                  {active.done ? (
+                    <span className="flex items-center gap-1.5 text-sm font-semibold text-success">
+                      <CheckCircle2 className="h-4 w-4" /> {t('Done')}
+                    </span>
                   ) : (
-                    <p className="text-2xl font-bold">{stat.value}</p>
+                    <Button onClick={() => go(active.to)} className="shrink-0">
+                      {active.cta} <ArrowRight className="h-4 w-4" />
+                    </Button>
                   )}
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Scorecard */}
+        <div className="grid gap-4 sm:grid-cols-3">
+          {cards.map((c) => (
+            <div key={c.label} className={cn('flex items-center gap-4 rounded-2xl p-5', c.bg)}>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card/80">
+                <c.icon className="h-5 w-5" />
+              </span>
+              <div>
+                {postsLoading ? <Skeleton className="h-7 w-12" /> : <p className="text-2xl font-semibold tracking-tight">{c.value}</p>}
+                <p className="text-sm font-medium">{c.label}</p>
+                <p className="text-xs text-foreground/60">{c.hint}</p>
+              </div>
+            </div>
           ))}
         </div>
 
-        {/* Connected Platforms */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-base font-semibold">Connected Platforms</CardTitle>
-            <Button variant="ghost" size="sm" onClick={() => navigate('/accounts')} className="gap-1 text-xs text-muted-foreground">
-              Manage <ArrowRight className="h-3 w-3" />
-            </Button>
-          </CardHeader>
-          <CardContent>
-            {accountsLoading ? (
-              <div className="flex gap-3">
-                {[1, 2, 3].map((i) => <Skeleton key={i} className="h-9 w-32" />)}
-              </div>
-            ) : accounts && accounts.length > 0 ? (
-              <div className="flex flex-wrap gap-3">
-                {accounts.map((account) => {
-                  const Icon = PlatformIcons[account.platform];
-                  const config = PLATFORM_CONFIG[account.platform];
-                  return (
-                    <div
-                      key={account.id}
-                      className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${
-                        account.connected
-                          ? 'border-success/30 bg-success/5'
-                          : 'border-border bg-muted/50 text-muted-foreground'
-                      }`}
+        <div className="grid gap-6 lg:grid-cols-2">
+          {/* Up next */}
+          <Panel
+            title={t('Up next')}
+            icon={CalendarClock}
+            action={
+              <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => navigate('/history?view=calendar')}>
+                {t('Calendar')} <ArrowRight className="h-3 w-3" />
+              </Button>
+            }
+          >
+            <div className="space-y-4">
+              {upNext.map(({ day, posts: dayPosts }) => (
+                <div key={day.toISOString()}>
+                  <p className="mb-2 text-xs font-semibold text-muted-foreground">{format(day, t('EEEE, d MMM')).replace(/^./, (c) => c.toUpperCase())}</p>
+                  {dayPosts.length ? (
+                    <div className="space-y-2">
+                      {dayPosts.map((p) => (
+                        <button
+                          key={p.id}
+                          onClick={() => navigate(`/post/${p.id}`)}
+                          className="flex w-full items-center gap-3 rounded-xl border border-border/80 p-2.5 text-left transition hover:bg-muted/50"
+                        >
+                          <span className="text-xs font-semibold">{format(postDate(p), timeFmt)}</span>
+                          <span className="truncate text-sm">{p.caption || t('Untitled post')}</span>
+                          <span className="ml-auto flex -space-x-1">
+                            {p.platformPosts.map((pp) => {
+                              const Icon = PlatformIcons[pp.platform];
+                              return (
+                                <span key={pp.platform} className={cn('flex h-5 w-5 items-center justify-center rounded-full ring-2 ring-card', PLATFORM_TILE[pp.platform])}>
+                                  <Icon className="h-2.5 w-2.5" />
+                                </span>
+                              );
+                            })}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() =>
+                        openComposer({
+                          scheduledAt: slotsForDay(day, schedule ?? DEFAULT_SCHEDULE).find((t) => t.getTime() > Date.now() + 5 * 60_000),
+                        })
+                      }
+                      className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2.5 text-xs font-medium text-muted-foreground transition hover:border-foreground/40 hover:text-foreground"
                     >
-                      <Icon className="h-4 w-4" />
-                      <span>{config.label}</span>
-                      {account.connected && (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-success" />
-                      )}
+                      <Plus className="h-3.5 w-3.5" /> {t('Create post')}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </Panel>
+
+          {/* Recently sent */}
+          <Panel
+            title={t('Recently sent')}
+            icon={Send}
+            action={
+              <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => navigate('/history?tab=sent')}>
+                {t('View all')} <ArrowRight className="h-3 w-3" />
+              </Button>
+            }
+          >
+            {postsLoading ? (
+              <div className="space-y-2">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-16 w-full rounded-xl" />)}</div>
+            ) : recent.length ? (
+              <div className="space-y-2">
+                {recent.map((p) => (
+                  <button
+                    key={p.id}
+                    onClick={() => navigate(`/post/${p.id}`)}
+                    className="flex w-full items-center gap-3 rounded-xl border border-border/80 p-2.5 text-left transition hover:bg-muted/50"
+                  >
+                    <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-muted">
+                      {p.media && <MediaThumb media={p.media} className="h-full w-full" showPlay={false} />}
                     </div>
-                  );
-                })}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{p.caption || t('Untitled post')}</p>
+                      <div className="mt-1 flex flex-wrap gap-1.5">
+                        {p.platformPosts.map((pp) => {
+                          const Icon = PlatformIcons[pp.platform];
+                          return (
+                            <span key={pp.platform} className="flex items-center gap-1">
+                              <Icon className="h-3 w-3 text-muted-foreground" />
+                              <StatusBadge status={pp.status} />
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-xs text-muted-foreground">{format(postDate(p), 'd MMM')}</span>
+                  </button>
+                ))}
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">No accounts connected yet. <Button variant="link" className="h-auto p-0" onClick={() => navigate('/accounts')}>Connect one</Button></p>
+              <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border py-10 text-center">
+                <p className="text-sm text-muted-foreground">{t('Nothing sent yet.')}</p>
+                <Button size="sm" onClick={() => openComposer()}>{t('Create your first post')}</Button>
+              </div>
             )}
-          </CardContent>
-        </Card>
-
-        {/* Recent Posts */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-base font-semibold">Recent Posts</CardTitle>
-            <Button variant="ghost" size="sm" onClick={() => navigate('/history')} className="gap-1 text-xs text-muted-foreground">
-              View All <ArrowRight className="h-3 w-3" />
-            </Button>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {postsLoading ? (
-              [1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full" />)
-            ) : posts && posts.length > 0 ? (
-              posts.slice(0, 4).map((post) => (
-                <div
-                  key={post.id}
-                  className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border p-4 transition-colors hover:bg-muted/50"
-                  onClick={() => navigate(`/post/${post.id}`)}
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{post.caption}</p>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      {post.platformPosts.map((pp) => {
-                        const Icon = PlatformIcons[pp.platform];
-                        return (
-                          <div key={pp.platform} className="flex items-center gap-1">
-                            <Icon className="h-3.5 w-3.5 text-muted-foreground" />
-                            <StatusBadge status={pp.status} />
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                  <p className="shrink-0 text-xs text-muted-foreground">
-                    {new Date(post.createdAt).toLocaleDateString()}
-                  </p>
-                </div>
-              ))
-            ) : (
-              <p className="py-8 text-center text-sm text-muted-foreground">No posts yet. Create your first post!</p>
-            )}
-          </CardContent>
-        </Card>
+          </Panel>
+        </div>
       </div>
     </DashboardLayout>
   );

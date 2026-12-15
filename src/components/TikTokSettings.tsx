@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -35,6 +36,7 @@ const PRIVACY_LABELS: Record<string, string> = {
 const BRANDED_PRIVATE_MSG = 'Branded content visibility cannot be set to private.';
 
 export function TikTokSettings({ onChange }: TikTokSettingsProps) {
+  const { t } = useTranslation();
   const { data: creatorInfo, isLoading, error } = useTikTokCreatorInfo();
   
   const [privacy, setPrivacy] = useState<string | undefined>(undefined);
@@ -74,7 +76,7 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
     setBrandContent(checked);
     if (checked && privacy === 'SELF_ONLY') {
       setPrivacy('PUBLIC_TO_EVERYONE');
-      setPrivacyWarning(`${BRANDED_PRIVATE_MSG} Privacy has been changed to "Everyone".`);
+      setPrivacyWarning(`${t(BRANDED_PRIVATE_MSG)} ${t('Privacy has been changed to “Everyone”.')}`);
     } else {
       setPrivacyWarning(null);
     }
@@ -87,8 +89,8 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
 
   const labelNotice = isBranded && (brandOrganic || brandContent)
     ? brandContent
-      ? "Your photo/video will be labeled as 'Paid partnership'."
-      : "Your photo/video will be labeled as 'Promotional content'."
+      ? t("Your photo/video will be labeled as 'Paid partnership'.")
+      : t("Your photo/video will be labeled as 'Promotional content'.")
     : null;
 
   if (isLoading) return <Skeleton className="h-64 w-full" />;
@@ -97,9 +99,9 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
     return (
       <Alert variant="destructive">
         <AlertCircle className="h-4 w-4" />
-        <AlertTitle>Error</AlertTitle>
+        <AlertTitle>{t('Error')}</AlertTitle>
         <AlertDescription>
-          Failed to load TikTok creator info. Please make sure your account is connected correctly.
+          {t('Failed to load TikTok creator info. Please make sure your account is connected correctly.')}
         </AlertDescription>
       </Alert>
     );
@@ -111,10 +113,10 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
     <Card className="border-primary/20 bg-primary/5">
       <CardHeader className="pb-3">
         <CardTitle className="text-sm font-bold flex items-center justify-between">
-          <span>TikTok Post Settings</span>
+          <span>{t('TikTok Post Settings')}</span>
           {creatorInfo && (
             <div className="flex items-center gap-2">
-              <span className="text-xs font-normal text-muted-foreground">Posting as:</span>
+              <span className="text-xs font-normal text-muted-foreground">{t('Posting as:')}</span>
               <div className="flex items-center gap-1.5 bg-background/50 px-2 py-1 rounded-full border border-primary/10">
                 <Avatar className="h-5 w-5">
                   <AvatarImage src={creatorInfo.creator_avatar_url} />
@@ -137,16 +139,16 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
         )}
         {!isLimitReached && creatorInfo?.daily_user_posting_limit && (
            <p className="text-[10px] text-muted-foreground text-right -mt-2">
-             Remaining posts today: <span className="font-semibold text-primary">{creatorInfo.daily_user_posting_limit.remaining_posts}</span>
+             {t('Remaining posts today:')} <span className="font-semibold text-primary">{creatorInfo.daily_user_posting_limit.remaining_posts}</span>
            </p>
         )}
 
         {/* Privacy Level */}
         <div className="space-y-2">
-          <Label className="text-xs font-semibold">Privacy Status (Mandatory)</Label>
+          <Label className="text-xs font-semibold">{t('Privacy Status (Mandatory)')}</Label>
           <Select onValueChange={handlePrivacyChange} value={privacy}>
             <SelectTrigger className={!privacy ? "border-destructive" : ""}>
-              <SelectValue placeholder="Select who can see this post" />
+              <SelectValue placeholder={t('Select who can see this post')} />
             </SelectTrigger>
             <SelectContent>
               {creatorInfo?.privacy_level_options.map((opt) => {
@@ -156,9 +158,9 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
                     key={opt}
                     value={opt}
                     disabled={disabled}
-                    title={disabled ? BRANDED_PRIVATE_MSG : undefined}
+                    title={disabled ? t(BRANDED_PRIVATE_MSG) : undefined}
                   >
-                    {PRIVACY_LABELS[opt] ?? opt.replace(/_/g, ' ')}
+                    {PRIVACY_LABELS[opt] ? t(PRIVACY_LABELS[opt]) : opt.replace(/_/g, ' ')}
                     {disabled ? ' (not available for branded content)' : ''}
                   </SelectItem>
                 );
@@ -166,7 +168,7 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
             </SelectContent>
           </Select>
           {!privacy && (
-            <p className="text-[10px] text-destructive">Please manually select a privacy level.</p>
+            <p className="text-[10px] text-destructive">{t('Please manually select a privacy level.')}</p>
           )}
           {privacyWarning && (
             <p className="text-[10px] text-amber-500 font-medium flex items-center gap-1">
@@ -180,8 +182,8 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
         <div className="grid grid-cols-1 gap-3 pt-2">
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
-              <Label className="text-xs">Allow Comments</Label>
-              <p className="text-[10px] text-muted-foreground">Users can comment on your video</p>
+              <Label className="text-xs">{t('Allow Comments')}</Label>
+              <p className="text-[10px] text-muted-foreground">{t('Users can comment on your video')}</p>
             </div>
             <Switch
               checked={allowComments}
@@ -191,8 +193,8 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
           </div>
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
-              <Label className="text-xs">Allow Duet</Label>
-              <p className="text-[10px] text-muted-foreground">Users can duet with your video</p>
+              <Label className="text-xs">{t('Allow Duet')}</Label>
+              <p className="text-[10px] text-muted-foreground">{t('Users can duet with your video')}</p>
             </div>
             <Switch
               checked={allowDuet}
@@ -202,8 +204,8 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
           </div>
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
-              <Label className="text-xs">Allow Stitch</Label>
-              <p className="text-[10px] text-muted-foreground">Users can stitch with your video</p>
+              <Label className="text-xs">{t('Allow Stitch')}</Label>
+              <p className="text-[10px] text-muted-foreground">{t('Users can stitch with your video')}</p>
             </div>
             <Switch
               checked={allowStitch}
@@ -217,15 +219,15 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
         <div className="space-y-3 pt-2 border-t border-primary/10">
           <div
             className="flex items-center justify-between"
-            title="You need to indicate if your content promotes yourself, a third party, or both."
+            title={t('You need to indicate if your content promotes yourself, a third party, or both.')}
           >
             <div className="space-y-0.5">
               <Label className="text-xs flex items-center gap-1">
-                Disclose video content
-                <Info className="h-3 w-3 text-muted-foreground" aria-label="You need to indicate if your content promotes yourself, a third party, or both." />
+                {t('Disclose video content')}
+                <Info className="h-3 w-3 text-muted-foreground" aria-label={t('You need to indicate if your content promotes yourself, a third party, or both.')} />
               </Label>
               <p className="text-[10px] text-muted-foreground">
-                Turn on to disclose that this video promotes goods or services in exchange for something of value. You need to indicate if your content promotes yourself, a third party, or both.
+                {t('Turn on to disclose that this video promotes goods or services in exchange for something of value. You need to indicate if your content promotes yourself, a third party, or both.')}
               </p>
             </div>
             <Switch
@@ -247,10 +249,10 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
                     htmlFor="brand_organic"
                     className="text-[11px] font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
                   >
-                    Your brand (Organic)
+                    {t('Your brand (Organic)')}
                   </label>
                   <p className="text-[10px] text-muted-foreground">
-                    You are promoting your own brand or service.
+                    {t('You are promoting your own brand or service.')}
                   </p>
                 </div>
               </div>
@@ -265,16 +267,16 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
                     htmlFor="brand_content"
                     className="text-[11px] font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
                   >
-                    Branded content
+                    {t('Branded content')}
                   </label>
                   <p className="text-[10px] text-muted-foreground">
-                    You are promoting a third-party brand or service.
+                    {t('You are promoting a third-party brand or service.')}
                   </p>
                 </div>
               </div>
               {!brandOrganic && !brandContent && (
                 <p className="text-[10px] text-destructive font-medium">
-                  You need to indicate if your content promotes yourself, a third party, or both.
+                  {t('You need to indicate if your content promotes yourself, a third party, or both.')}
                 </p>
               )}
               {labelNotice && (
@@ -288,7 +290,7 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
         <div className="bg-muted/50 p-2 rounded text-[10px] text-muted-foreground flex gap-2">
           <Info className="h-3 w-3 shrink-0 mt-0.5" />
           <p>
-            By posting, you agree to TikTok's{' '}
+            {t("By posting, you agree to TikTok's")}{' '}
             {brandedContentActive && (
               <>
                 <a
@@ -297,9 +299,9 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
                   rel="noopener noreferrer"
                   className="font-semibold text-primary hover:underline inline-flex items-center gap-0.5"
                 >
-                  Branded Content Policy <ExternalLink className="h-2 w-2" />
+                  {t('Branded Content Policy')} <ExternalLink className="h-2 w-2" />
                 </a>
-                {' '}and{' '}
+                {' '}{t('and')}{' '}
               </>
             )}
             <a 
@@ -308,7 +310,7 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
               rel="noopener noreferrer"
               className="font-semibold text-primary hover:underline inline-flex items-center gap-0.5"
             >
-              Music Usage Confirmation <ExternalLink className="h-2 w-2" />
+              {t('Music Usage Confirmation')} <ExternalLink className="h-2 w-2" />
             </a>.
           </p>
         </div>

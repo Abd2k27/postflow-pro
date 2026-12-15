@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { DashboardLayout } from '@/components/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -15,6 +16,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 
 export default function PostDetail() {
+  const { t } = useTranslation();
   const { id } = useParams();
   const navigate = useNavigate();
   const { data: post, isLoading, error } = usePost(id);
@@ -52,9 +54,9 @@ export default function PostDetail() {
     return (
       <DashboardLayout>
         <div className="flex flex-col items-center justify-center py-20">
-          <p className="text-muted-foreground">Post not found</p>
+          <p className="text-muted-foreground">{t('Post not found')}</p>
           <Button variant="ghost" onClick={() => navigate('/history')} className="mt-4">
-            Back to History
+            {t('Back to History')}
           </Button>
         </div>
       </DashboardLayout>
@@ -64,7 +66,7 @@ export default function PostDetail() {
   const handleRetry = async (platform: string) => {
     const pp = post.platformPosts.find((p) => p.platform === platform);
     if (!pp) return;
-    toast.info(`Retrying ${PLATFORM_CONFIG[pp.platform].label}...`);
+    toast.info(t('Retrying {{platform}}…', { platform: PLATFORM_CONFIG[pp.platform].label }));
     await supabase.functions.invoke('retry-platform', {
       body: { post_id: post.id, platform },
     });
@@ -94,11 +96,11 @@ export default function PostDetail() {
     <DashboardLayout>
       <div className="mx-auto max-w-3xl space-y-6">
         <Button variant="ghost" onClick={() => navigate(-1)} className="gap-1.5">
-          <ArrowLeft className="h-4 w-4" /> Back
+          <ArrowLeft className="h-4 w-4" /> {t('Back')}
         </Button>
 
         <div>
-          <h1 className="text-2xl font-bold">Post Detail</h1>
+          <h1 className="text-2xl font-semibold sm:text-3xl">{t('Post Detail')}</h1>
           <p className="mt-1 text-xs text-muted-foreground">
             Created {new Date(post.createdAt).toLocaleString()}
           </p>
@@ -108,7 +110,7 @@ export default function PostDetail() {
         {post.media && (
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-base">Media</CardTitle>
+              <CardTitle className="text-base">{t('Media')}</CardTitle>
             </CardHeader>
             <CardContent>
               {post.media.type === 'video' ? (
@@ -132,7 +134,7 @@ export default function PostDetail() {
         {/* Caption */}
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">Caption</CardTitle>
+            <CardTitle className="text-base">{t('Caption')}</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-sm leading-relaxed">{post.caption}</p>
@@ -151,14 +153,14 @@ export default function PostDetail() {
         {/* Platform Status */}
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">Platform Status</CardTitle>
+            <CardTitle className="text-base">{t('Platform Status')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {tiktokProcessing && (
               <Alert className="py-2">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 <AlertDescription className="text-xs">
-                  TikTok is processing your video. It may take a few minutes for the content to process and be visible on your profile.
+                  {t('TikTok is processing your video. It may take a few minutes for the content to process and be visible on your profile.')}
                 </AlertDescription>
               </Alert>
             )}
@@ -180,8 +182,8 @@ export default function PostDetail() {
                           // Private or not-yet-public TikTok posts have no public post id
                           <p className="text-xs text-muted-foreground">
                             {pp.status === 'published'
-                              ? 'Posted to your TikTok profile. A public link is available once the post is public.'
-                              : 'Sent to TikTok'}
+                              ? t('Posted to your TikTok profile. A public link is available once the post is public.')
+                              : t('Sent to TikTok')}
                           </p>
                         ) : (
                           <p className="font-mono text-xs text-muted-foreground">

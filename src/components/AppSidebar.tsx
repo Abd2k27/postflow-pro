@@ -1,19 +1,14 @@
-import {
-  LayoutDashboard,
-  PenSquare,
-  History,
-  Link2,
-  Image,
-  Settings,
-  Layers,
-} from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Home, CalendarDays, Image, Settings, Plus, Lightbulb, MessagesSquare, X } from 'lucide-react';
+import { useState } from 'react';
 import { NavLink } from '@/components/NavLink';
-import { useLocation } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Sidebar,
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -21,24 +16,39 @@ import {
   SidebarFooter,
   useSidebar,
 } from '@/components/ui/sidebar';
+import { Button } from '@/components/ui/button';
 import { useProfile } from '@/hooks/useProfile';
 import { useStats } from '@/hooks/useStats';
+import { useAccounts } from '@/hooks/useAccounts';
+import { PlatformIcons, PLATFORM_TILE } from '@/components/PlatformIcon';
+import { PLATFORM_CONFIG } from '@/types/post';
+import { cn } from '@/lib/utils';
+import { useComposer } from '@/components/composer/ComposerContext';
 
 const navItems = [
-  { title: 'Dashboard', url: '/dashboard', icon: LayoutDashboard },
-  { title: 'Create Post', url: '/compose', icon: PenSquare },
-  { title: 'Post History', url: '/history', icon: History },
-  { title: 'Connected Accounts', url: '/accounts', icon: Link2 },
-  { title: 'Media Library', url: '/media', icon: Image },
-  { title: 'Settings', url: '/settings', icon: Settings },
+  { title: 'Home', url: '/dashboard', icon: Home },
+  { title: 'Create', url: '/create', icon: Lightbulb },
+  { title: 'Publish', url: '/history', icon: CalendarDays },
+  { title: 'Community', url: '/community', icon: MessagesSquare },
+  { title: 'Media', url: '/media', icon: Image },
 ];
+
+const itemClass =
+  'gap-3 rounded-xl px-3 py-2 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground';
+const activeClass = '!bg-card !text-foreground shadow-soft';
 
 export function AppSidebar() {
   const { state } = useSidebar();
   const collapsed = state === 'collapsed';
-  const location = useLocation();
+  const navigate = useNavigate();
+  const { openComposer } = useComposer();
+  const { t } = useTranslation();
   const { data: profile } = useProfile();
   const { data: stats } = useStats();
+  const { data: accounts } = useAccounts();
+  const connected = accounts?.filter((a) => a.connected) ?? [];
+  const [hideProgress, setHideProgress] = useState(() => localStorage.getItem('pf:hide-channel-progress') === '1');
+  const showProgress = !collapsed && !hideProgress && accounts !== undefined && connected.length < 3;
 
   const plan = profile?.plan ?? 'free';
   const postLimit = profile?.postLimit ?? 10;
@@ -46,35 +56,33 @@ export function AppSidebar() {
   const pct = postLimit > 0 ? Math.min((totalPosts / postLimit) * 100, 100) : 0;
 
   return (
-    <Sidebar collapsible="icon" className="border-r-0">
-      <SidebarHeader className="p-4">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-background border shadow-sm">
-            <img src="/Postflow_Pro.png" alt="PostFlow Pro Logo" className="h-full w-full object-cover" />
-          </div>
-          {!collapsed && (
-            <span className="text-lg font-bold text-sidebar-accent-foreground">
-              PostFlow Pro
-            </span>
-          )}
-        </div>
+    <Sidebar collapsible="icon" className="border-r border-sidebar-border">
+      <SidebarHeader className="gap-4 p-4">
+        <Link to="/dashboard" className="flex items-center gap-2.5">
+          <img src="/Postflow_Pro.png" alt="PostFlow Pro" className="h-8 w-8 shrink-0 rounded-lg object-cover" />
+          {!collapsed && <span className="text-[15px] font-bold tracking-tight">PostFlow Pro</span>}
+        </Link>
+        {collapsed ? (
+          <Button size="icon" className="h-8 w-8" onClick={() => openComposer()} title={t('New post')}>
+            <Plus className="h-4 w-4" />
+          </Button>
+        ) : (
+          <Button className="w-full" onClick={() => openComposer()}>
+            <Plus className="h-4 w-4" /> {t('New post')}
+          </Button>
+        )}
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent className="px-1">
         <SidebarGroup>
           <SidebarGroupContent>
-            <SidebarMenu>
+            <SidebarMenu className="gap-0.5">
               {navItems.map((item) => (
                 <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild>
-                    <NavLink
-                      to={item.url}
-                      end={item.url === '/'}
-                      className="gap-3 rounded-lg px-3 py-2 text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                      activeClassName="bg-sidebar-accent text-sidebar-primary font-medium"
-                    >
+                  <SidebarMenuButton asChild tooltip={t(item.title)}>
+                    <NavLink to={item.url} className={itemClass} activeClassName={activeClass}>
                       <item.icon className="h-4 w-4 shrink-0" />
-                      {!collapsed && <span>{item.title}</span>}
+                      {!collapsed && <span>{t(item.title)}</span>}
                     </NavLink>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -82,19 +90,89 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        <SidebarGroup>
+          {!collapsed && (
+            <SidebarGroupLabel className="px-3 text-xs font-semibold text-muted-foreground">
+              {t('Channels')} · {connected.length}
+            </SidebarGroupLabel>
+          )}
+          <SidebarGroupContent>
+            <SidebarMenu className="gap-0.5">
+              {connected.map((account) => {
+                const Icon = PlatformIcons[account.platform];
+                return (
+                  <SidebarMenuItem key={account.id}>
+                    <SidebarMenuButton asChild tooltip={account.username || PLATFORM_CONFIG[account.platform].label}>
+                      <NavLink to="/accounts" className={itemClass} activeClassName="">
+                        <span className={cn('flex h-6 w-6 shrink-0 items-center justify-center rounded-full', PLATFORM_TILE[account.platform])}>
+                          <Icon className="h-3 w-3" />
+                        </span>
+                        {!collapsed && (
+                          <span className="truncate">{account.username || PLATFORM_CONFIG[account.platform].label}</span>
+                        )}
+                      </NavLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip={t('Connect channels')}>
+                  <NavLink to="/accounts" className={cn(itemClass, 'text-muted-foreground')} activeClassName={activeClass}>
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-dashed border-muted-foreground/40">
+                      <Plus className="h-3 w-3" />
+                    </span>
+                    {!collapsed && <span>{connected.length ? t('Manage channels') : t('Connect a channel')}</span>}
+                  </NavLink>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="p-4">
+      <SidebarFooter className="gap-2 p-4">
+        {showProgress && (
+          <div className="relative rounded-2xl border border-sidebar-border bg-card p-3">
+            <button
+              onClick={() => {
+                localStorage.setItem('pf:hide-channel-progress', '1');
+                setHideProgress(true);
+              }}
+              className="absolute right-2 top-2 rounded-full p-1 text-muted-foreground hover:bg-muted"
+              aria-label={t('Dismiss')}
+            >
+              <X className="h-3 w-3" />
+            </button>
+            <p className="text-xs font-semibold">{t('{{count}}/3 channels connected', { count: connected.length })}</p>
+            <div className="mt-2 grid grid-cols-3 gap-1">
+              {[0, 1, 2].map((i) => (
+                <span key={i} className={cn('h-1.5 rounded-full', i < connected.length ? 'bg-success' : 'bg-muted')} />
+              ))}
+            </div>
+            <Link to="/accounts" className="mt-2 inline-block text-xs font-semibold text-primary hover:underline">
+              {t('Connect Facebook, Instagram & TikTok')}
+            </Link>
+          </div>
+        )}
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild tooltip={t('Settings')}>
+              <NavLink to="/settings" className={itemClass} activeClassName={activeClass}>
+                <Settings className="h-4 w-4 shrink-0" />
+                {!collapsed && <span>{t('Settings')}</span>}
+              </NavLink>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
         {!collapsed && (
-          <div className="rounded-lg bg-sidebar-accent p-3">
-            <p className="text-xs text-sidebar-foreground">
-              {plan.charAt(0).toUpperCase() + plan.slice(1)} Plan · {totalPosts}/{postLimit} posts
-            </p>
-            <div className="mt-2 h-1.5 w-full rounded-full bg-sidebar-border">
-              <div
-                className="h-full rounded-full bg-sidebar-primary transition-all"
-                style={{ width: `${pct}%` }}
-              />
+          <div className="rounded-2xl bg-pastel-sky/60 p-3">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold">{t('{{plan}} plan', { plan: plan.charAt(0).toUpperCase() + plan.slice(1) })}</span>
+              <span className="text-muted-foreground">{t('{{used}}/{{limit}} posts', { used: totalPosts, limit: postLimit })}</span>
+            </div>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-card">
+              <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${pct}%` }} />
             </div>
           </div>
         )}

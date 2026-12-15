@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { canAccessWorkspace } from '../_shared/workspace.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -22,15 +23,17 @@ serve(async (req) => {
     const { account_id } = await req.json();
     if (!account_id) throw new Error('Missing account_id');
 
-    // Get account to check ownership and revoke tokens
-    const { data: account, error: fetchError } = await supabase
+    // Get the account, then check the caller belongs to its workspace (tokens are read server-side only)
+    const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const { data: account, error: fetchError } = await admin
       .from('social_accounts')
       .select('*')
       .eq('id', account_id)
-      .eq('user_id', user.id)
-      .single();
+      .maybeSingle();
 
-    if (fetchError || !account) throw new Error('Account not found');
+    if (fetchError || !account || !(await canAccessWorkspace(admin, user.id, account.user_id))) {
+      throw new Error('Account not found');
+    }
 
     // Attempt to revoke token (best effort)
     if (account.access_token) {
@@ -52,7 +55,7 @@ serve(async (req) => {
     }
 
     // Mark as disconnected and clear tokens
-    const { error: updateError } = await supabase
+    const { error: updateError } = await admin
       .from('social_accounts')
       .update({
         connected: false,

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
@@ -19,11 +20,13 @@ import {
 import { supabase } from '@/lib/supabase';
 import { useAccounts } from '@/hooks/useAccounts';
 import { useOAuthErrorToast } from '@/hooks/useOAuthErrorToast';
+import { useWorkspaceId } from '@/contexts/WorkspaceContext';
 
 const STEPS = ['welcome', 'connect', 'complete'] as const;
 type Step = (typeof STEPS)[number];
 
 export default function Onboarding() {
+  const { t } = useTranslation();
   useOAuthErrorToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -57,20 +60,21 @@ export default function Onboarding() {
     }
   }, [currentStep, initialized, setSearchParams]);
 
+  const wsId = useWorkspaceId();
   const handleNext = () => setCurrentStep((s) => Math.min(s + 1, STEPS.length - 1));
   const handleBack = () => setCurrentStep((s) => Math.max(s - 1, 0));
 
   const handleConnect = async (platform: Platform) => {
     try {
       const { data, error } = await supabase.functions.invoke(`connect-${platform}`, {
-        body: { redirect_path: '/onboarding?step=connect' }
+        body: { redirect_path: '/onboarding?step=connect', workspace_id: wsId }
       });
       if (error) throw error;
       if (data?.url) {
         window.location.href = data.url;
       }
     } catch {
-      toast.error(`Could not connect to ${PLATFORM_CONFIG[platform].label}`);
+      toast.error(t('Could not connect to {{platform}}', { platform: PLATFORM_CONFIG[platform].label }));
     }
   };
 
@@ -79,12 +83,12 @@ export default function Onboarding() {
     try {
       await completeMutation.mutateAsync();
       // Ensure the profile query is invalidated and refetched before navigating
-      toast.success("Setup complete!");
+      toast.success(t("Setup complete!"));
       setTimeout(() => {
         navigate('/dashboard', { replace: true });
       }, 500);
     } catch (err: any) {
-      toast.error("Could not complete setup: " + err.message);
+      toast.error(t('Could not complete setup: {{error}}', { error: err.message }));
     } finally {
       setSaving(false);
     }
@@ -129,7 +133,7 @@ export default function Onboarding() {
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
             <Layers className="h-4 w-4 text-primary-foreground" />
           </div>
-          <span className="font-semibold tracking-tight">PostFlow Pro</span>
+          <span className="font-semibold tracking-tight">{t('PostFlow Pro')}</span>
         </div>
       </header>
 
@@ -144,10 +148,10 @@ export default function Onboarding() {
 
             <div className="space-y-3">
               <h1 className="text-3xl font-bold tracking-tight">
-                Welcome to PostFlow Pro!
+                {t('Welcome to PostFlow Pro!')}
               </h1>
               <p className="mx-auto max-w-md text-lg text-muted-foreground">
-                The all-in-one platform to manage, schedule and publish your social media content.
+                {t('The all-in-one platform to manage, schedule and publish your social media content.')}
               </p>
             </div>
 
@@ -158,9 +162,9 @@ export default function Onboarding() {
                     <Zap className="h-4 w-4 text-primary" />
                   </div>
                   <div className="text-left">
-                    <p className="font-semibold">Automatic Publishing</p>
+                    <p className="font-semibold">{t('Automatic Publishing')}</p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      Connect your accounts and schedule your posts in a few clicks. We take care of the rest.
+                      {t('Connect your accounts and schedule your posts in a few clicks. We take care of the rest.')}
                     </p>
                   </div>
                 </div>
@@ -169,9 +173,9 @@ export default function Onboarding() {
                     <Shield className="h-4 w-4 text-primary" />
                   </div>
                   <div className="text-left">
-                    <p className="font-semibold">Security & Privacy</p>
+                    <p className="font-semibold">{t('Security & Privacy')}</p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      Access is secured through each platform's official OAuth login. We never see your passwords.
+                      {t("Access is secured through each platform's official OAuth login. We never see your passwords.")}
                     </p>
                   </div>
                 </div>
@@ -180,7 +184,7 @@ export default function Onboarding() {
 
             <div className="space-y-3">
               <Button size="lg" className="gap-2 px-8" onClick={handleNext}>
-                Get started <ArrowRight className="h-4 w-4" />
+                {t('Get started')} <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
           </div>
@@ -191,10 +195,10 @@ export default function Onboarding() {
           <div className="space-y-8 text-center">
             <div className="space-y-3">
               <h1 className="text-3xl font-bold tracking-tight">
-                Connect your accounts
+                {t('Connect your accounts')}
               </h1>
               <p className="mx-auto max-w-md text-muted-foreground">
-                Choose the platforms you want to use with PostFlow Pro.
+                {t('Choose the platforms you want to use with PostFlow Pro.')}
               </p>
             </div>
 
@@ -221,7 +225,7 @@ export default function Onboarding() {
                         <Check className="h-5 w-5 text-green-600" />
                       ) : (
                         <Button variant="outline" size="sm" onClick={() => handleConnect(platform)}>
-                          Connect
+                          {t('Connect')}
                         </Button>
                       )}
                     </CardContent>
@@ -232,10 +236,10 @@ export default function Onboarding() {
 
             <div className="flex items-center justify-center gap-3 pt-4">
               <Button variant="ghost" onClick={handleBack}>
-                Back
+                {t('Back')}
               </Button>
               <Button size="lg" className="gap-2 px-8" onClick={handleNext}>
-                Next <ArrowRight className="h-4 w-4" />
+                {t('Next')} <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
           </div>
@@ -250,16 +254,16 @@ export default function Onboarding() {
 
             <div className="space-y-3">
               <h1 className="text-3xl font-bold tracking-tight">
-                You're all set!
+                {t("You're all set!")}
               </h1>
               <p className="mx-auto max-w-md text-muted-foreground">
-                Your account is ready. You can now start creating and scheduling your content.
+                {t('Your account is ready. You can now start creating and scheduling your content.')}
               </p>
             </div>
 
             <div className="flex items-center justify-center gap-3">
               <Button variant="ghost" onClick={handleBack}>
-                Back
+                {t('Back')}
               </Button>
               <Button
                 size="lg"
@@ -272,7 +276,7 @@ export default function Onboarding() {
                 ) : (
                   <Rocket className="h-4 w-4" />
                 )}
-                Go to dashboard
+                {t('Go to dashboard')}
               </Button>
             </div>
           </div>

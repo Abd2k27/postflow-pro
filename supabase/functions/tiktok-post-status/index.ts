@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { fetchTikTokPublishStatus } from '../_shared/tiktok.ts';
+import { canAccessWorkspace } from '../_shared/workspace.ts';
 
 // Refreshes the status of a TikTok post that is still processing (called by the post page).
 const corsHeaders = {
@@ -32,9 +33,8 @@ serve(async (req) => {
       .from('posts')
       .select('id, user_id, platform_posts(*)')
       .eq('id', post_id)
-      .eq('user_id', user.id)
       .maybeSingle();
-    if (!post) return json({ error: 'Post not found' }, 404);
+    if (!post || !(await canAccessWorkspace(admin, user.id, post.user_id))) return json({ error: 'Post not found' }, 404);
 
     const pp = (post.platform_posts ?? []).find((p: any) => p.platform === 'tiktok');
     if (!pp || pp.status !== 'publishing' || !pp.platform_post_id) {
@@ -44,7 +44,7 @@ serve(async (req) => {
     const { data: account } = await admin
       .from('social_accounts')
       .select('access_token')
-      .eq('user_id', user.id)
+      .eq('user_id', post.user_id)
       .eq('platform', 'tiktok')
       .maybeSingle();
     if (!account?.access_token) return json({ error: 'TikTok account not connected' }, 400);

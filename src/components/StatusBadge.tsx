@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { PublishStatus } from '@/types/post';
 import { Badge } from '@/components/ui/badge';
 import { CheckCircle2, Clock, Loader2, XCircle, UserCheck } from 'lucide-react';
@@ -13,11 +14,12 @@ const statusConfig: Record<PublishStatus, { label: string; icon: React.Component
 export function StatusBadge({ status }: { status: PublishStatus }) {
   const config = statusConfig[status];
   const Icon = config.icon;
+  const { t } = useTranslation();
 
   return (
     <Badge variant="outline" className={`gap-1.5 border-0 ${config.className}`}>
       <Icon className={`h-3 w-3 ${status === 'publishing' ? 'animate-spin' : ''}`} />
-      {config.label}
+      {t(config.label)}
     </Badge>
   );
 }

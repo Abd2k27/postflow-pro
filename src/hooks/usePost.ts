@@ -31,6 +31,7 @@ function toPost(row: any): Post {
     scheduledAt: row.scheduled_at ?? undefined,
     createdAt: row.created_at,
     status: row.status,
+    tagIds: row.tag_ids ?? [],
   };
 }
 

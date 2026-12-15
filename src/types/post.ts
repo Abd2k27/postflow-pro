@@ -30,6 +30,7 @@ export interface PlatformPost {
   platformPostId?: string;
   errorMessage?: string;
   publishedAt?: string;
+  metadata?: Record<string, unknown>;
 }
 
 export interface Post {
@@ -37,6 +38,8 @@ export interface Post {
   caption: string;
   hashtags: string[];
   media?: MediaAsset;
+  mediaId?: string;
+  tagIds: string[];
   platformPosts: PlatformPost[];
   scheduledAt?: string;
   createdAt: string;

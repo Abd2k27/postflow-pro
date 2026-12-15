@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
+import { useWorkspaceId } from '@/contexts/WorkspaceContext';
 
 export interface TikTokCreatorInfo {
   creator_nickname: string;
@@ -16,10 +17,11 @@ export interface TikTokCreatorInfo {
 }
 
 export function useTikTokCreatorInfo() {
+  const wsId = useWorkspaceId();
   return useQuery({
-    queryKey: ['tiktok-creator-info'],
+    queryKey: ['tiktok-creator-info', wsId],
     queryFn: async () => {
-      const { data, error } = await supabase.functions.invoke('get-tiktok-creator-info');
+      const { data, error } = await supabase.functions.invoke('get-tiktok-creator-info', { body: { workspace_id: wsId } });
       if (error) throw error;
       return data as TikTokCreatorInfo;
     },
