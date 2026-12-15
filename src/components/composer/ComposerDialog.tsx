@@ -53,6 +53,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useMemberNames } from '@/hooks/useTeam';
 import { parseHashtags, useHashtagGroups, useShortenLinks } from '@/hooks/useContentTools';
 import { StockPhotoPicker } from './StockPhotoPicker';
+import { AiAssistMenu } from './AiAssistMenu';
 
 type ScheduleMode = 'queue' | 'now' | 'custom';
 
@@ -511,13 +512,20 @@ export function ComposerDialog({
                   {selected.length === 0 && <span>{t('{{count}} characters', { count: fullText.length })}</span>}
                 </div>
               </div>
-              <div className="flex items-center gap-2 border-t border-border/80 px-4 py-2.5">
+              <div className="flex flex-wrap items-center gap-2 border-t border-border/80 px-4 py-2.5">
                 <Hash className="h-4 w-4 text-muted-foreground" />
                 <Input
                   value={hashtags}
                   onChange={(e) => setHashtags(e.target.value)}
                   placeholder={t('Add hashtags, separated by commas or spaces')}
-                  className="h-8 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+                  className="h-8 min-w-[180px] flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+                />
+                <AiAssistMenu
+                  caption={caption}
+                  platforms={selected}
+                  onCaption={setCaption}
+                  onHashtags={addHashtags}
+                  onAdapt={(p, text) => setCustomText((c) => ({ ...c, [p]: text }))}
                 />
                 <Popover>
                   <PopoverTrigger className="flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground">
@@ -578,7 +586,7 @@ export function ComposerDialog({
             </div>
 
             {/* Text per channel */}
-            {selected.length > 1 && (
+            {(selected.length > 1 || selected.some((p) => customText[p] !== undefined)) && (
               <div className="rounded-2xl border border-border/80 bg-card p-4">
                 <div className="flex items-center gap-2">
                   <Type className="h-4 w-4 text-muted-foreground" />

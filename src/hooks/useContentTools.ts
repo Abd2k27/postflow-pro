@@ -234,3 +234,20 @@ export async function downloadStockPhoto(photo: StockPhoto): Promise<File> {
   const blob = data instanceof Blob ? data : new Blob([data], { type: 'image/jpeg' });
   return new File([blob], `pexels-${photo.id}.jpg`, { type: 'image/jpeg' });
 }
+
+/* ---------------- AI Assistant (Gemini) ---------------- */
+
+export type AiAction = 'improve' | 'shorter' | 'casual' | 'professional' | 'emojis' | 'hashtags' | 'adapt' | 'write';
+
+export function useAiAssist() {
+  return useMutation({
+    mutationFn: async (input: { action: AiAction; text: string; platform?: string }) => {
+      const { data, error } = await supabase.functions.invoke('ai-assist', { body: input });
+      if (error) {
+        const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
+        throw new Error(body?.error ? i18n.t(body.error) : i18n.t('The AI Assistant is not available right now.'));
+      }
+      return data as { text: string; remaining: number };
+    },
+  });
+}
