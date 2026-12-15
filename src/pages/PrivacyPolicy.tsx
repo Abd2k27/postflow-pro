@@ -46,6 +46,7 @@ const sections: LegalSectionContent[] = [
     items: [
       'Service providers that support hosting, authentication, storage, infrastructure, customer support, security, and other operational functions.',
       'Third-party social networks and APIs that you explicitly connect, solely to carry out the actions you request through the Service.',
+      'Google (Gemini API), only when you use the AI Assistant: the text you ask it to work on is sent to Google to generate a suggestion. Google may use this text to improve its services, and it may be reviewed by humans, so do not include confidential or personal information in text you send to the AI Assistant.',
       'Professional advisors, auditors, regulators, law enforcement, or courts when disclosure is necessary to comply with legal obligations or protect rights and safety.',
       'A successor entity in connection with a merger, acquisition, financing, reorganization, or sale of all or part of our business, subject to appropriate confidentiality and legal safeguards.',
     ],
