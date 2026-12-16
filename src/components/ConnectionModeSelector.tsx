@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { PlatformIcons, PLATFORM_TILE } from '@/components/PlatformIcon';
 import { Platform, PLATFORM_CONFIG, SocialAccount } from '@/types/post';
-import { Building2, CheckCircle2, Info, Link2, Plus, Unlink } from 'lucide-react';
+import { Building2, CheckCircle2, Info, Link2, Plus, RefreshCw, Unlink } from 'lucide-react';
 import { handle } from '@/lib/channels';
 import { cn } from '@/lib/utils';
 
@@ -126,6 +126,19 @@ export function ConnectionModeSelector({
                 </span>
               )}
               <span className="min-w-0 flex-1 truncate text-sm font-medium">{handle(a.username) || config.label}</span>
+              {/* Reconnecting refreshes the token and its permissions: it never takes a new slot, so it
+                  stays available at the plan's limit. LinkedIn Pages use their own app, so not there. */}
+              {canManage && platform !== 'linkedin' && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 shrink-0 gap-1.5 text-muted-foreground"
+                  title={t('Sign in again to refresh access and permissions')}
+                  onClick={() => onConnect(platform)}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" /> <span className="hidden sm:inline">{t('Reconnect')}</span>
+                </Button>
+              )}
               {canManage && (
                 <Button
                   variant="ghost"
