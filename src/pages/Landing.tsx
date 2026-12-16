@@ -43,7 +43,7 @@ const faqs = [
   },
   {
     q: 'Is PostFlow Pro safe for my accounts?',
-    a: 'Yes. We only use the official Meta and TikTok APIs, sign-in happens on their own pages, and we never see your passwords. You can disconnect a channel at any time.',
+    a: 'Yes. We only use the official Meta, TikTok, LinkedIn and YouTube APIs, sign-in happens on their own pages, and we never see your passwords. You can disconnect a channel at any time.',
   },
   {
     q: 'How much does it cost?',
@@ -203,7 +203,7 @@ const pillars = [
   {
     eyebrow: 'Publish',
     title: 'One post, every channel',
-    text: 'Write once, pick Facebook, Instagram and TikTok, and publish in a single click — or schedule it for later.',
+    text: 'Write once, pick your channels (Facebook, Instagram, TikTok, LinkedIn, YouTube), and publish in a single click — or schedule it for later.',
     bg: 'bg-pastel-lilac',
     visual: <ComposerMock />,
   },
@@ -291,7 +291,7 @@ export default function Landing() {
               {t('Create once. Publish everywhere.')}
             </h1>
             <p className="text-balance mt-6 max-w-xl animate-fade-up text-lg text-muted-foreground [animation-delay:100ms]">
-              {t('Plan, schedule and publish to Facebook, Instagram and TikTok from one calm, simple workspace.')}
+              {t('Plan, schedule and publish to Facebook, Instagram, TikTok, LinkedIn and YouTube from one calm, simple workspace.')}
             </p>
             <form
               onSubmit={startSignup}
@@ -322,7 +322,7 @@ export default function Landing() {
             <div className="h-8 sm:h-12" />
           </div>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-sm text-muted-foreground">
-            <span className="flex items-center gap-2"><Lock className="h-4 w-4" /> {t('Official Meta & TikTok APIs')}</span>
+            <span className="flex items-center gap-2"><Lock className="h-4 w-4" /> {t('Official platform APIs')}</span>
             <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4" /> {t('Approved by Meta App Review')}</span>
             <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4" /> {t('TikTok Content Posting API')}</span>
           </div>
@@ -399,7 +399,7 @@ export default function Landing() {
                 {t('Your accounts stay yours.')}
               </h2>
               <p className="mt-4 text-background/70">
-                {t("PostFlow Pro publishes through Meta's Graph API and TikTok's Content Posting API. You sign in on their pages, approve exactly what we can do, and can revoke access at any time.")}
+                {t("PostFlow Pro publishes through the official APIs: Meta's Graph API, TikTok's Content Posting API, LinkedIn's Posts API and YouTube API Services. You sign in on their pages, approve exactly what we can do, and can revoke access at any time.")}
               </p>
             </div>
             <ul className="space-y-3 text-sm">

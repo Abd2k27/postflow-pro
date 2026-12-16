@@ -48,7 +48,7 @@ export default function DataDeletion() {
   return (
     <PublicLegalLayout
       title="User Data Deletion"
-      description="How to delete your PostFlow Pro account and all data we store about you, including data received from Facebook, Instagram and TikTok."
+      description="How to delete your PostFlow Pro account and all data we store about you, including data received from Facebook, Instagram, TikTok, LinkedIn and YouTube."
       lastUpdated={lastUpdated}
       toc={[...sections.map((s) => s.title), EMAIL_SECTION.title]}
       words={countWords(sections) + 60}

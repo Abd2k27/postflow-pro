@@ -163,6 +163,19 @@ export function LegalCallout({ label, children }: { label: string; children: Rea
   );
 }
 
+/** Renders the URLs in a legal text as links. */
+function linkify(text: string): ReactNode {
+  return text.split(/(https:\/\/[^\s)]+[^\s).,;:])/).map((part, i) =>
+    i % 2 ? (
+      <a key={i} href={part} target="_blank" rel="noreferrer" className="break-words text-primary underline-offset-4 hover:underline">
+        {part}
+      </a>
+    ) : (
+      part
+    ),
+  );
+}
+
 export function LegalSection({ section, children }: { section: LegalSectionContent; children?: ReactNode }) {
   const { number, text } = splitTitle(section.title);
   return (
@@ -178,14 +191,14 @@ export function LegalSection({ section, children }: { section: LegalSectionConte
       <div className={cn('space-y-3', number && 'sm:pl-10')}>
         {section.paragraphs.map((paragraph) => (
           <p key={paragraph} className="leading-7 text-muted-foreground">
-            {paragraph}
+            {linkify(paragraph)}
           </p>
         ))}
         {section.items && (
           <ul className="space-y-2 pl-5 text-muted-foreground marker:text-primary list-disc">
             {section.items.map((item) => (
               <li key={item} className="leading-7">
-                {item}
+                {linkify(item)}
               </li>
             ))}
           </ul>

@@ -1,7 +1,7 @@
 import { SUPPORT_EMAIL } from '@/lib/site';
 import { countWords, LegalCallout, LegalSection, type LegalSectionContent, PublicLegalLayout } from '@/components/PublicLegalLayout';
 
-const lastUpdated = 'March 15, 2026';
+const lastUpdated = 'December 16, 2026';
 
 const sections: LegalSectionContent[] = [
   {
@@ -23,6 +23,7 @@ const sections: LegalSectionContent[] = [
     paragraphs: [
       'The Service allows you to connect and manage third-party social media accounts and related services. When you connect a third-party account, you authorize us to access and use the permissions you grant in order to provide scheduling, publishing, and account management features.',
       'Your use of any connected third-party platform remains subject to that platform\'s own terms, community rules, privacy policy, API policies, and technical limitations. We are not responsible for outages, moderation decisions, policy changes, or API restrictions imposed by third parties.',
+      'If you connect a YouTube channel, you agree to be bound by the YouTube Terms of Service (https://www.youtube.com/t/terms). Our handling of YouTube data is described in our Privacy Policy, and Google\'s in the Google Privacy Policy (https://policies.google.com/privacy).',
     ],
   },
   {
