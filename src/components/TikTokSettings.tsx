@@ -13,6 +13,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 
 interface TikTokSettingsProps {
   onChange: (settings: TikTokMetadata) => void;
+  /** The TikTok account this post goes to (several can be connected). */
+  accountId?: string;
 }
 
 export interface TikTokMetadata {
@@ -38,9 +40,9 @@ const PRIVACY_LABELS: Record<string, string> = {
 
 const BRANDED_PRIVATE_MSG = 'Branded content visibility cannot be set to private.';
 
-export function TikTokSettings({ onChange }: TikTokSettingsProps) {
+export function TikTokSettings({ onChange, accountId }: TikTokSettingsProps) {
   const { t } = useTranslation();
-  const { data: creatorInfo, isLoading, error } = useTikTokCreatorInfo();
+  const { data: creatorInfo, isLoading, error } = useTikTokCreatorInfo(accountId);
   
   const [privacy, setPrivacy] = useState<string | undefined>(undefined);
   const [allowComments, setAllowComments] = useState(false);

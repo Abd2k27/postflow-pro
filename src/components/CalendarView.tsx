@@ -44,7 +44,7 @@ function PostPill({ post, compact }: { post: Post; compact?: boolean }) {
             const Icon = PlatformIcons[pp.platform];
             return (
               <span
-                key={pp.platform}
+                key={pp.id ?? pp.platform}
                 className={cn('flex h-4 w-4 items-center justify-center rounded-full ring-2 ring-card', PLATFORM_TILE[pp.platform])}
               >
                 <Icon className="h-2 w-2" />

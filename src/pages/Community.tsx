@@ -113,7 +113,7 @@ function PostItem({ post, active, onClick }: { post: Post; active: boolean; onCl
             .map((pp) => {
               const Icon = PlatformIcons[pp.platform];
               return (
-                <span key={pp.platform} className={cn('flex h-4 w-4 items-center justify-center rounded-full', PLATFORM_TILE[pp.platform])}>
+                <span key={pp.id ?? pp.platform} className={cn('flex h-4 w-4 items-center justify-center rounded-full', PLATFORM_TILE[pp.platform])}>
                   <Icon className="h-2 w-2" />
                 </span>
               );

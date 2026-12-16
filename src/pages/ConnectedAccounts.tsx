@@ -13,6 +13,10 @@ import { cn } from '@/lib/utils';
 import { useOAuthErrorToast } from '@/hooks/useOAuthErrorToast';
 import { useWorkspaceId } from '@/contexts/WorkspaceContext';
 import { useCurrentWorkspace } from '@/contexts/WorkspaceContext';
+import { useProfile } from '@/hooks/useProfile';
+import { planName } from '@/lib/plans';
+import { handle } from '@/lib/channels';
+import type { SocialAccount } from '@/types/post';
 
 
 export default function ConnectedAccounts() {
@@ -22,6 +26,14 @@ export default function ConnectedAccounts() {
   const queryClient = useQueryClient();
   const wsId = useWorkspaceId();
   const { can } = useCurrentWorkspace();
+  const { data: profile } = useProfile();
+  const connected = (accounts ?? []).filter((a) => a.connected);
+  const limit = profile?.accountLimit ?? 3;
+  const canAdd = connected.length < limit;
+  const limitReason = t('Your plan ({{plan}}) allows {{count}} connected accounts. Disconnect one to add another.', {
+    plan: planName(profile?.plan),
+    count: limit,
+  });
 
   const handleConnect = async (platform: Platform) => {
     try {
@@ -32,24 +44,23 @@ export default function ConnectedAccounts() {
       }
     } catch {
       toast.error(t('Failed to connect {{platform}}', { platform: PLATFORM_CONFIG[platform].label }));
+      return;
     }
   };
 
-  const handleDisconnect = async (accountId: string, platform: Platform) => {
+  const handleDisconnect = async (account: SocialAccount) => {
+    const label = handle(account.username) || PLATFORM_CONFIG[account.platform].label;
     try {
       const { error } = await supabase.functions.invoke('disconnect-account', {
-        body: { account_id: accountId },
+        body: { account_id: account.id },
       });
       if (error) throw error;
-      toast.success(t('Disconnected {{platform}}', { platform: PLATFORM_CONFIG[platform].label }));
+      toast.success(t('Disconnected {{platform}}', { platform: label }));
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
     } catch {
-      toast.error(t('Failed to disconnect {{platform}}', { platform: PLATFORM_CONFIG[platform].label }));
+      toast.error(t('Failed to disconnect {{platform}}', { platform: label }));
     }
   };
-
-  const getAccount = (platform: Platform) =>
-    accounts?.find((a) => a.platform === platform);
 
   return (
     <DashboardLayout>
@@ -61,6 +72,19 @@ export default function ConnectedAccounts() {
               ? t('Connect the accounts PostFlow Pro will publish to.')
               : t('Only the owner and admins of this workspace can connect or disconnect channels.')}
           </p>
+          {!isLoading && (
+            <div className="mt-4 flex max-w-sm items-center gap-3">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                <div
+                  className={cn('h-full rounded-full', canAdd ? 'bg-primary' : 'bg-warning')}
+                  style={{ width: `${Math.min(100, (connected.length / limit) * 100)}%` }}
+                />
+              </div>
+              <span className="shrink-0 text-xs font-medium text-muted-foreground">
+                {t('{{used}}/{{limit}} accounts · {{plan}}', { used: connected.length, limit, plan: planName(profile?.plan) })}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="grid gap-4 xl:grid-cols-2">
@@ -70,10 +94,12 @@ export default function ConnectedAccounts() {
                 <ConnectionModeSelector
                   key={platform}
                   platform={platform}
-                  account={getAccount(platform)}
+                  accounts={connected.filter((a) => a.platform === platform)}
                   onConnect={handleConnect}
                   onDisconnect={handleDisconnect}
                   canManage={can.manageChannels}
+                  canAdd={canAdd}
+                  limitReason={limitReason}
                 />
               ))}
         </div>

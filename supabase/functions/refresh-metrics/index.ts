@@ -88,7 +88,7 @@ serve(async (req) => {
     const since = new Date(Date.now() - WINDOW_DAYS * 86400_000).toISOString();
     let query = admin
       .from('platform_posts')
-      .select('id, platform, platform_post_id, metadata, metrics_updated_at, posts!inner(user_id)')
+      .select('id, platform, account_id, platform_post_id, metadata, metrics_updated_at, posts!inner(user_id)')
       .eq('status', 'published')
       .in('platform', SUPPORTED)
       .not('platform_post_id', 'is', null)
@@ -114,15 +114,19 @@ serve(async (req) => {
     for (const [owner, list] of byOwner) {
       const { data: accounts } = await admin
         .from('social_accounts')
-        .select('platform, access_token')
+        .select('id, platform, access_token')
         .eq('user_id', owner)
         .eq('connected', true)
         .in('platform', SUPPORTED);
-      const tokenFor = (p: string) => accounts?.find((a: any) => a.platform === p)?.access_token as string | undefined;
-      let pages: MetaPage[] | null = null;
+      // The channel's own account, else the first account of that network (older posts)
+      const accountFor = (r: any) =>
+        accounts?.find((a: any) => a.id === r.account_id) ??
+        (r.account_id ? undefined : accounts?.find((a: any) => a.platform === r.platform));
+      const pagesByAccount = new Map<string, MetaPage[]>();
 
       for (const r of list as any[]) {
-        const token = tokenFor(r.platform);
+        const account = accountFor(r);
+        const token = account?.access_token as string | undefined;
         if (!token) {
           skipped++;
           continue;
@@ -130,8 +134,8 @@ serve(async (req) => {
         let metrics: Metrics | null = null;
         try {
           if (r.platform === 'facebook') {
-            pages ??= await listPages(token).catch(() => []);
-            metrics = await facebookMetrics(r.platform_post_id, r.metadata?.page_id, pages);
+            if (!pagesByAccount.has(account.id)) pagesByAccount.set(account.id, await listPages(token).catch(() => []));
+            metrics = await facebookMetrics(r.platform_post_id, r.metadata?.page_id, pagesByAccount.get(account.id)!);
           } else {
             metrics = await instagramMetrics(r.platform_post_id, token);
           }

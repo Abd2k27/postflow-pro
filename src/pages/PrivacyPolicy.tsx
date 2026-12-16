@@ -1,5 +1,5 @@
 import { SUPPORT_EMAIL } from '@/lib/site';
-import { LegalSection, type LegalSectionContent, PublicLegalLayout } from '@/components/PublicLegalLayout';
+import { countWords, LegalCallout, LegalSection, type LegalSectionContent, PublicLegalLayout } from '@/components/PublicLegalLayout';
 
 const lastUpdated = 'March 15, 2026';
 
@@ -112,16 +112,15 @@ export default function PrivacyPolicy() {
       title="Privacy Policy"
       description="Official privacy policy describing how PostFlow Pro handles account data, connected social profiles, content, and usage information."
       lastUpdated={lastUpdated}
+      toc={sections.map((s) => s.title)}
+      words={countWords(sections)}
     >
-      <section className="space-y-4 rounded-2xl border bg-muted/40 p-5">
-        <p className="text-sm font-medium uppercase tracking-[0.16em] text-primary">Privacy commitment</p>
-        <p className="leading-7 text-muted-foreground">
-          We use personal information only as needed to operate, secure, and improve the Service
-          and to fulfill the publishing actions you request.
-        </p>
-      </section>
+      <LegalCallout label="Privacy commitment">
+        We use personal information only as needed to operate, secure, and improve the Service and to fulfill the
+        publishing actions you request.
+      </LegalCallout>
 
-      <div className="space-y-8">
+      <div className="space-y-10">
         {sections.map((section) => (
           <LegalSection key={section.title} section={section} />
         ))}

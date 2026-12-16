@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { GRAPH, listPages } from '../_shared/meta.ts';
+import { findAccount } from '../_shared/accounts.ts';
 import { fetchTikTokPublishStatus, tiktokError } from '../_shared/tiktok.ts';
 import { PUBLISHERS, workspaceRole } from '../_shared/workspace.ts';
 
@@ -61,30 +62,29 @@ serve(async (req) => {
     // Drafts and posts waiting for approval never go out, whoever calls (cron, retry, client).
     if (post.status === 'draft' || post.status === 'pending_approval') throw new Error('This post is not ready to publish');
 
-    // Get user's connected accounts
-    const { data: accounts } = await supabaseAdmin
-      .from('social_accounts')
-      .select('*')
-      .eq('user_id', post.user_id)
-      .eq('connected', true);
-
-    const accountMap = new Map((accounts ?? []).map((a: any) => [a.platform, a]));
-
     // Update post status to publishing
     await supabaseAdmin.from('posts').update({ status: 'publishing' }).eq('id', post_id);
 
-    // Filter out assisted (awaiting_confirmation) platform posts
+    // Only channels still to send: never publish twice a channel that already went out
+    // (a retry re-runs this function for the whole post).
     const autoPlatformPosts = (post.platform_posts ?? []).filter(
-      (pp: any) => pp.status !== 'awaiting_confirmation'
+      (pp: any) => pp.status === 'pending' || pp.status === 'failed'
     );
 
     // Publish to each auto platform in parallel
     const results = await Promise.allSettled(
       autoPlatformPosts.map(async (pp: any) => {
-        const account = accountMap.get(pp.platform);
+        // Each channel targets one account (several accounts per network are allowed)
+        const account = await findAccount(supabaseAdmin, post.user_id, pp.platform, pp.account_id);
         if (!account) {
-          throw new Error(`No connected account for ${pp.platform}`);
+          const message = pp.account_id
+            ? 'This account is no longer connected. Reconnect it, then retry.'
+            : `No connected account for ${pp.platform}`;
+          await supabaseAdmin.from('platform_posts').update({ status: 'failed', error_message: message }).eq('id', pp.id);
+          return { platform: pp.platform, success: false, error: message };
         }
+        // The publishers read this channel's own settings and text
+        const channelPost = { ...post, platform_posts: [pp] };
 
         // Mark as publishing
         await supabaseAdmin
@@ -98,17 +98,17 @@ serve(async (req) => {
 
         try {
           if (pp.platform === 'twitter') {
-            platformPostId = await publishToTwitter(post, account);
+            platformPostId = await publishToTwitter(channelPost, account);
           } else if (pp.platform === 'instagram') {
-            platformPostId = await publishToInstagram(post, account, supabaseAdmin);
+            platformPostId = await publishToInstagram(channelPost, account, supabaseAdmin);
           } else if (pp.platform === 'facebook') {
-            platformPostId = await publishToFacebook(post, account, supabaseAdmin);
+            platformPostId = await publishToFacebook(channelPost, account, supabaseAdmin);
           } else if (pp.platform === 'tiktok') {
-            const tiktok = await publishToTikTok(post, account, supabaseAdmin);
+            const tiktok = await publishToTikTok(channelPost, account, supabaseAdmin);
             platformPostId = tiktok.id;
             stillProcessing = tiktok.processing;
           } else if (pp.platform === 'youtube') {
-            platformPostId = await publishToYouTube(post, account, supabaseAdmin);
+            platformPostId = await publishToYouTube(channelPost, account, supabaseAdmin);
           }
 
           await supabaseAdmin
@@ -140,28 +140,17 @@ serve(async (req) => {
     const outcomes = results.map((r) =>
       r.status === 'fulfilled' ? r.value : { success: false }
     );
-    const hasAssistedPending = (post.platform_posts ?? []).some(
-      (pp: any) => pp.status === 'awaiting_confirmation'
-    );
 
-    let finalStatus: string;
-    if (outcomes.length === 0) {
-      // All platforms are assisted — keep as publishing until user confirms
-      finalStatus = 'publishing';
-    } else {
-      const allSuccess = outcomes.every((o: any) => o.success);
-      const allFailed = outcomes.every((o: any) => !o.success);
-      const anyProcessing = outcomes.some((o: any) => o.processing);
-      if (allSuccess && anyProcessing) {
-        // TikTok still processing: tiktok-post-status finalizes the post later
-        finalStatus = 'publishing';
-      } else if (hasAssistedPending) {
-        // Mixed mode: auto done but assisted still pending
-        finalStatus = allSuccess ? 'publishing' : 'partial';
-      } else {
-        finalStatus = allSuccess ? 'published' : allFailed ? 'failed' : 'partial';
-      }
-    }
+    // Overall status from every channel of the post, including ones sent earlier.
+    // TikTok may still be processing: tiktok-post-status finalizes the post later.
+    const { data: rows } = await supabaseAdmin.from('platform_posts').select('status').eq('post_id', post_id);
+    const statuses: string[] = (rows ?? []).map((r: any) => r.status);
+    const ok = statuses.filter((s) => s === 'published').length;
+    const failed = statuses.filter((s) => s === 'failed').length;
+    const inFlight = statuses.length - ok - failed;
+    const finalStatus = inFlight > 0
+      ? (failed > 0 ? 'partial' : 'publishing')
+      : ok === statuses.length ? 'published' : ok === 0 ? 'failed' : 'partial';
 
     await supabaseAdmin.from('posts').update({ status: finalStatus }).eq('id', post_id);
 

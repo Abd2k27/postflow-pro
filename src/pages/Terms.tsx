@@ -1,5 +1,5 @@
 import { SUPPORT_EMAIL } from '@/lib/site';
-import { LegalSection, type LegalSectionContent, PublicLegalLayout } from '@/components/PublicLegalLayout';
+import { countWords, LegalCallout, LegalSection, type LegalSectionContent, PublicLegalLayout } from '@/components/PublicLegalLayout';
 
 const lastUpdated = 'March 15, 2026';
 
@@ -102,16 +102,15 @@ export default function Terms() {
       title="Terms of Service"
       description="Official terms governing access to and use of PostFlow Pro and its connected publishing features."
       lastUpdated={lastUpdated}
+      toc={sections.map((s) => s.title)}
+      words={countWords(sections)}
     >
-      <section className="space-y-4 rounded-2xl border bg-muted/40 p-5">
-        <p className="text-sm font-medium uppercase tracking-[0.16em] text-primary">Important</p>
-        <p className="leading-7 text-muted-foreground">
-          Please read these Terms carefully before using the Service. If you do not agree to
-          these Terms, you must not use PostFlow Pro.
-        </p>
-      </section>
+      <LegalCallout label="Important">
+        Please read these Terms carefully before using the Service. If you do not agree to these Terms, you must not use
+        PostFlow Pro.
+      </LegalCallout>
 
-      <div className="space-y-8">
+      <div className="space-y-10">
         {sections.map((section) => (
           <LegalSection key={section.title} section={section} />
         ))}

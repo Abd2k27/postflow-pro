@@ -15,9 +15,11 @@ import { ArrowLeft, RotateCcw, ExternalLink, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { MetricsLine } from '@/components/MetricsLine';
+import { useChannelLabel } from '@/hooks/useAccounts';
 
 export default function PostDetail() {
   const { t } = useTranslation();
+  const labelFor = useChannelLabel();
   const { id } = useParams();
   const navigate = useNavigate();
   const { data: post, isLoading, error } = usePost(id);
@@ -64,12 +66,10 @@ export default function PostDetail() {
     );
   }
 
-  const handleRetry = async (platform: string) => {
-    const pp = post.platformPosts.find((p) => p.platform === platform);
-    if (!pp) return;
-    toast.info(t('Retrying {{platform}}…', { platform: PLATFORM_CONFIG[pp.platform].label }));
+  const handleRetry = async (pp: (typeof post.platformPosts)[number]) => {
+    toast.info(t('Retrying {{platform}}…', { platform: labelFor(pp) }));
     await supabase.functions.invoke('retry-platform', {
-      body: { post_id: post.id, platform },
+      body: { post_id: post.id, platform: pp.platform, platform_post_id: pp.id },
     });
   };
 
@@ -167,17 +167,16 @@ export default function PostDetail() {
             )}
             {post.platformPosts.map((pp) => {
               const Icon = PlatformIcons[pp.platform];
-              const config = PLATFORM_CONFIG[pp.platform];
 
               return (
                 <div
-                  key={pp.platform}
+                  key={pp.id ?? pp.platform}
                   className="flex items-center justify-between rounded-lg border p-3"
                 >
                   <div className="flex items-center gap-3">
                     <Icon className="h-5 w-5" />
                     <div>
-                      <p className="text-sm font-medium">{config.label}</p>
+                      <p className="text-sm font-medium">{labelFor(pp)}</p>
                       {pp.platformPostId && (
                         pp.platform === 'tiktok' && !/^\d+$/.test(pp.platformPostId) ? (
                           // Private or not-yet-public TikTok posts have no public post id
@@ -206,7 +205,7 @@ export default function PostDetail() {
                         variant="ghost"
                         size="icon"
                         className="h-7 w-7"
-                        onClick={() => handleRetry(pp.platform)}
+                        onClick={() => handleRetry(pp)}
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                       </Button>

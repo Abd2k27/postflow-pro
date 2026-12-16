@@ -240,7 +240,7 @@ export default function Insights() {
                               .map((pp) => {
                                 const Icon = PlatformIcons[pp.platform];
                                 return (
-                                  <span key={pp.platform} className={cn('flex h-5 w-5 items-center justify-center rounded-full', PLATFORM_TILE[pp.platform])}>
+                                  <span key={pp.id ?? pp.platform} className={cn('flex h-5 w-5 items-center justify-center rounded-full', PLATFORM_TILE[pp.platform])}>
                                     <Icon className="h-2.5 w-2.5" />
                                   </span>
                                 );
