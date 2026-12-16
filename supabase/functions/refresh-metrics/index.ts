@@ -1,8 +1,8 @@
-// Post insights: fetch likes / comments / shares of published posts from Facebook and Instagram.
+// Post insights: fetch likes / comments / shares, and reach / views, of published posts from Facebook and Instagram.
 // - Cron (header x-cron-secret): every workspace, posts published in the last 90 days.
 // - App (user JWT + workspace_id): the caller's workspace, now (at most once every 10 minutes per post).
-// Reach / views need extra Meta permissions (read_insights, instagram_manage_insights) and TikTok
-// needs video.list: they will be added once granted.
+// Reach / views need read_insights (Facebook) and instagram_manage_insights (Instagram): without
+// them (connections made before they were requested) they are simply left out.
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { GRAPH, pagesFor, type MetaPage } from '../_shared/meta.ts';
@@ -22,8 +22,53 @@ interface Metrics {
   likes: number;
   comments: number;
   shares?: number;
+  /** Unique accounts that saw the post */
+  reach?: number;
+  /** Times the post was displayed / played */
+  views?: number;
   url?: string;
 }
+
+/** Values of an /insights answer, by metric name. */
+// deno-lint-ignore no-explicit-any
+function insightValues(body: any): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const m of body?.data ?? []) {
+    const v = m.values?.[0]?.value ?? m.total_value?.value;
+    if (typeof v === 'number') out[m.name] = v;
+  }
+  return out;
+}
+
+/** First metric set Meta accepts (metric names change between API versions). */
+async function firstInsights(path: string, metricSets: string[], token: string): Promise<Record<string, number>> {
+  for (const metrics of metricSets) {
+    const body = await graph(`${path}?metric=${metrics}`, token);
+    if (!body.error) return insightValues(body);
+  }
+  return {};
+}
+
+async function facebookReach(postId: string, token: string, isVideo: boolean): Promise<Pick<Metrics, 'reach' | 'views'>> {
+  if (isVideo) {
+    const v = await firstInsights(`${postId}/video_insights`, ['total_video_impressions_unique,total_video_views'], token);
+    return { reach: v.total_video_impressions_unique, views: v.total_video_views };
+  }
+  const v = await firstInsights(
+    `${postId}/insights`,
+    ['post_total_media_view_unique,post_media_view', 'post_impressions_unique,post_impressions'],
+    token
+  );
+  return { reach: v.post_total_media_view_unique ?? v.post_impressions_unique, views: v.post_media_view ?? v.post_impressions };
+}
+
+async function instagramReach(mediaId: string, token: string): Promise<Pick<Metrics, 'reach' | 'views'>> {
+  const v = await firstInsights(`${mediaId}/insights`, ['reach,views', 'reach'], token);
+  return { reach: v.reach, views: v.views };
+}
+
+/** Leaves out the values Meta did not give. */
+const defined = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
 
 async function graph(path: string, token: string): Promise<any> {
   const sep = path.includes('?') ? '&' : '?';
@@ -45,6 +90,7 @@ async function facebookMetrics(postId: string, pageId: string | undefined, pages
       comments: post.comments?.summary?.total_count ?? 0,
       shares: post.shares?.count ?? 0,
       url: post.permalink_url,
+      ...defined(await facebookReach(postId, page.access_token, false)),
     };
   }
   const video = await graph(
@@ -56,13 +102,14 @@ async function facebookMetrics(postId: string, pageId: string | undefined, pages
     likes: video.likes?.summary?.total_count ?? 0,
     comments: video.comments?.summary?.total_count ?? 0,
     url: video.permalink_url ? `https://www.facebook.com${video.permalink_url}` : undefined,
+    ...defined(await facebookReach(postId, page.access_token, true)),
   };
 }
 
 async function instagramMetrics(mediaId: string, token: string): Promise<Metrics | null> {
   const m = await graph(`${mediaId}?fields=like_count,comments_count,permalink`, token);
   if (m.error) return null;
-  return { likes: m.like_count ?? 0, comments: m.comments_count ?? 0, url: m.permalink };
+  return { likes: m.like_count ?? 0, comments: m.comments_count ?? 0, url: m.permalink, ...defined(await instagramReach(mediaId, token)) };
 }
 
 serve(async (req) => {

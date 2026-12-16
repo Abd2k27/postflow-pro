@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { BarChart3, Clock, Heart, Info, Loader2, MessageCircle, RefreshCw, Repeat2, Send, Trophy } from 'lucide-react';
+import { BarChart3, Clock, Eye, Heart, Info, Loader2, MessageCircle, RefreshCw, Repeat2, Send, Trophy, Users } from 'lucide-react';
 import { DashboardLayout } from '@/components/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -90,9 +90,13 @@ export default function Insights() {
         likes: a.likes + x.metrics!.likes,
         comments: a.comments + x.metrics!.comments,
         shares: a.shares + (x.metrics!.shares ?? 0),
+        reach: a.reach + (x.metrics!.reach ?? 0),
+        views: a.views + (x.metrics!.views ?? 0),
       }),
-      { likes: 0, comments: 0, shares: 0 }
+      { likes: 0, comments: 0, shares: 0, reach: 0, views: 0 }
     );
+    // Reach / views exist only for channels connected with the insights permissions
+    const hasReach = measured.some((x) => x.metrics!.reach !== undefined || x.metrics!.views !== undefined);
     const all = total.likes + total.comments + total.shares;
 
     const avgBy = (key: (d: Date) => number, buckets: number) => {
@@ -116,6 +120,7 @@ export default function Insights() {
         likes: pps.reduce((a, pp) => a + pp.metrics!.likes, 0),
         comments: pps.reduce((a, pp) => a + pp.metrics!.comments, 0),
         shares: pps.reduce((a, pp) => a + (pp.metrics!.shares ?? 0), 0),
+        views: pps.some((pp) => pp.metrics!.views !== undefined) ? pps.reduce((a, pp) => a + (pp.metrics!.views ?? 0), 0) : undefined,
       };
     }).filter((c) => c.posts > 0);
 
@@ -126,7 +131,7 @@ export default function Insights() {
       .sort()
       .pop();
 
-    return { published: published.length, measured: measured.length, total, all, weekday, parts, byChannel, top, lastUpdate };
+    return { published: published.length, measured: measured.length, total, hasReach, all, weekday, parts, byChannel, top, lastUpdate };
   }, [posts, range]);
 
   const onRefresh = async () => {
@@ -196,8 +201,15 @@ export default function Insights() {
           </div>
         ) : (
           <>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <Kpi label={t('Posts published')} value={stats.published} icon={Send} tone="bg-pastel-sky text-sky-900 dark:text-sky-200" />
+              <Kpi
+                label={t('Reach (accounts reached)')}
+                value={stats.hasReach ? stats.total.reach.toLocaleString() : '–'}
+                icon={Users}
+                tone="bg-pastel-sun text-amber-900 dark:text-amber-200"
+              />
+              <Kpi label={t('Views')} value={stats.hasReach ? stats.total.views.toLocaleString() : '–'} icon={Eye} tone="bg-pastel-sky text-sky-900 dark:text-sky-200" />
               <Kpi label={t('Likes and reactions')} value={stats.total.likes} icon={Heart} tone="bg-pastel-peach text-orange-900 dark:text-orange-200" />
               <Kpi label={t('Comments')} value={stats.total.comments} icon={MessageCircle} tone="bg-pastel-mint text-emerald-900 dark:text-emerald-200" />
               <Kpi
@@ -284,7 +296,7 @@ export default function Insights() {
                             <p className="text-sm font-semibold">{PLATFORM_CONFIG[c.platform].label}</p>
                             <p className="text-xs text-muted-foreground">{t('{{count}} posts', { count: c.posts })}</p>
                           </div>
-                          <MetricsLine metrics={{ likes: c.likes, comments: c.comments, shares: c.platform === 'facebook' ? c.shares : undefined }} />
+                          <MetricsLine metrics={{ likes: c.likes, comments: c.comments, shares: c.platform === 'facebook' ? c.shares : undefined, views: c.views }} />
                         </div>
                       );
                     })}
@@ -295,7 +307,9 @@ export default function Insights() {
 
             <p className="flex items-start gap-2 text-xs text-muted-foreground">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              {t('Reach and views (Facebook, Instagram) and TikTok statistics will be added once Meta and TikTok approve the extra permissions.')}
+              {stats.hasReach || stats.measured === 0
+                ? t('Reach counts the accounts that saw your posts on Facebook and Instagram; views count every display or play.')
+                : t('To see reach and views, reconnect your Facebook Pages and Instagram accounts and accept the statistics permissions.')}
             </p>
           </>
         )}

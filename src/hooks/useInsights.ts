@@ -13,11 +13,17 @@ export const interactions = (m?: PostMetrics | null) => (m ? m.likes + m.comment
 export function postMetrics(post: Post): PostMetrics | null {
   const all = post.platformPosts.map((pp) => pp.metrics).filter((m): m is PostMetrics => !!m);
   if (!all.length) return null;
-  return all.reduce((a, m) => ({ likes: a.likes + m.likes, comments: a.comments + m.comments, shares: (a.shares ?? 0) + (m.shares ?? 0) }), {
-    likes: 0,
-    comments: 0,
-    shares: 0,
-  });
+  // Reach / views only when at least one channel gave them
+  const sum = (k: 'reach' | 'views') => (all.some((m) => m[k] !== undefined) ? all.reduce((a, m) => a + (m[k] ?? 0), 0) : undefined);
+  return {
+    ...all.reduce((a, m) => ({ likes: a.likes + m.likes, comments: a.comments + m.comments, shares: (a.shares ?? 0) + (m.shares ?? 0) }), {
+      likes: 0,
+      comments: 0,
+      shares: 0,
+    }),
+    reach: sum('reach'),
+    views: sum('views'),
+  };
 }
 
 /** Ask the server to fetch fresh numbers for the current workspace. */
