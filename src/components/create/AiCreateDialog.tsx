@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Check, Copy, Lightbulb, LayoutTemplate, Loader2, MessageCircle, Plus, Send, Sparkles } from 'lucide-react';
@@ -29,7 +29,18 @@ function useClipboard() {
   };
 }
 
-export function AiCreateDialog({ open, onOpenChange, initialMode = 'ideas' }: { open: boolean; onOpenChange: (o: boolean) => void; initialMode?: Mode }) {
+export function AiCreateDialog({
+  open,
+  onOpenChange,
+  initialMode = 'ideas',
+  initialInput,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  initialMode?: Mode;
+  /** Sent right away when the dialog opens (e.g. a question typed on the dashboard). */
+  initialInput?: string;
+}) {
   const { t } = useTranslation();
   const ai = useAiCreate();
   const saveIdea = useSaveIdea();
@@ -47,9 +58,10 @@ export function AiCreateDialog({ open, onOpenChange, initialMode = 'ideas' }: { 
 
   const current = MODES.find((m) => m.id === mode)!;
 
-  const submit = async () => {
-    const text = input.trim();
+  const submit = async (preset?: string) => {
+    const text = (preset ?? input).trim();
     if (!text) return;
+    if (preset && mode !== 'ask') setInput(preset);
     try {
       if (mode === 'ask') {
         const history = chat;
@@ -73,6 +85,14 @@ export function AiCreateDialog({ open, onOpenChange, initialMode = 'ideas' }: { 
       toast.error(e instanceof Error ? e.message : t('The AI Assistant is not available right now.'));
     }
   };
+
+  // A question typed elsewhere is answered as soon as the dialog opens.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current || !initialInput?.trim()) return;
+    asked.current = true;
+    submit(initialInput);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
 
   const addIdea = async (i: number) => {
     try {

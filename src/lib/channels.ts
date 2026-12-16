@@ -1,9 +1,9 @@
 import { PLATFORM_CONFIG, type SocialAccount } from '@/types/post';
 
-/** "@name" */
-export const handle = (username?: string) => (username ? (username.startsWith('@') ? username : `@${username}`) : '');
+/** The account's name as stored: "@name" for TikTok / Instagram / X, the Page name for Facebook. */
+export const handle = (username?: string) => username ?? '';
 
-/** "TikTok · @name" */
+/** "TikTok · @name", "Facebook · Page name" */
 export function channelLabel(a: Pick<SocialAccount, 'platform' | 'username'>) {
   return a.username ? `${PLATFORM_CONFIG[a.platform].label} · ${handle(a.username)}` : PLATFORM_CONFIG[a.platform].label;
 }

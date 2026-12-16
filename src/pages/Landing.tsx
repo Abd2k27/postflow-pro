@@ -237,12 +237,12 @@ const upcoming = [
 ];
 
 /* Floating channel tiles around the hero */
-const floating: { id: Platform; className: string }[] = [
-  { id: 'instagram', className: 'left-[6%] top-[18%] -rotate-6' },
-  { id: 'facebook', className: 'right-[8%] top-[14%] rotate-6' },
-  { id: 'tiktok', className: 'left-[12%] bottom-[14%] rotate-3' },
-  { id: 'youtube', className: 'right-[12%] bottom-[18%] -rotate-3 opacity-60' },
-  { id: 'twitter', className: 'left-[30%] top-[4%] rotate-2 opacity-60' },
+const floating: { id: Platform; className: string; delay: string }[] = [
+  { id: 'instagram', className: 'left-[5%] top-[16%] -rotate-6', delay: '0s' },
+  { id: 'facebook', className: 'right-[6%] top-[12%] rotate-6', delay: '1.2s' },
+  { id: 'tiktok', className: 'left-[9%] bottom-[12%] rotate-3', delay: '0.6s' },
+  { id: 'youtube', className: 'right-[10%] bottom-[14%] -rotate-3 opacity-70', delay: '1.8s' },
+  { id: 'twitter', className: 'left-[26%] top-[2%] rotate-2 opacity-70', delay: '2.4s' },
 ];
 
 export default function Landing() {
@@ -273,12 +273,15 @@ export default function Landing() {
               <span
                 key={f.id}
                 className={cn(
-                  'absolute hidden h-14 w-14 items-center justify-center rounded-2xl border border-border/80 bg-card shadow-soft md:flex',
+                  'absolute hidden h-20 w-20 items-center justify-center rounded-[1.75rem] border border-border/80 bg-card shadow-lift md:flex xl:h-24 xl:w-24',
                   f.className
                 )}
               >
-                <span className={cn('flex h-9 w-9 items-center justify-center rounded-xl', PLATFORM_TILE[f.id])}>
-                  <Icon className="h-5 w-5" />
+                <span
+                  className={cn('flex h-14 w-14 animate-float items-center justify-center rounded-2xl xl:h-16 xl:w-16', PLATFORM_TILE[f.id])}
+                  style={{ animationDelay: f.delay }}
+                >
+                  <Icon className="h-7 w-7 xl:h-8 xl:w-8" />
                 </span>
               </span>
             );

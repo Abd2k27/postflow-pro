@@ -1,6 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { GRAPH, listPages } from '../_shared/meta.ts';
+import { GRAPH, isMetaChannel, pagesFor } from '../_shared/meta.ts';
 import { findAccount } from '../_shared/accounts.ts';
 import { fetchTikTokPublishStatus, tiktokError } from '../_shared/tiktok.ts';
 import { PUBLISHERS, workspaceRole } from '../_shared/workspace.ts';
@@ -248,9 +248,11 @@ async function publishToInstagram(post: any, account: any, supabaseAdmin: any): 
 
   // Instagram professional account chosen in the composer (or the only one available)
   const metadata = metadataFor(post, 'instagram');
-  const igPages = (await listPages(account.access_token)).filter((p) => p.instagram);
+  const igPages = (await pagesFor(account)).filter((p) => p.instagram);
   if (igPages.length === 0) throw new Error('No Instagram professional account linked to your Facebook Pages');
-  const target = metadata.ig_account_id
+  const target = isMetaChannel(account)
+    ? igPages[0]
+    : metadata.ig_account_id
     ? igPages.find((p) => p.instagram!.id === metadata.ig_account_id)
     : igPages.length === 1 ? igPages[0] : undefined;
   if (!target) throw new Error('Please select the Instagram account to publish to');
@@ -306,9 +308,11 @@ async function publishToFacebook(post: any, account: any, supabaseAdmin: any): P
 
   // Page chosen in the composer (or the only one available)
   const metadata = metadataFor(post, 'facebook');
-  const pages = await listPages(account.access_token);
+  const pages = await pagesFor(account);
   if (pages.length === 0) throw new Error('No Facebook Page found');
-  const page = metadata.page_id
+  const page = isMetaChannel(account)
+    ? pages[0]
+    : metadata.page_id
     ? pages.find((p) => p.id === metadata.page_id)
     : pages.length === 1 ? pages[0] : undefined;
   if (!page) throw new Error('Please select the Facebook Page to publish to');

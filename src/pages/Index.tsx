@@ -32,6 +32,7 @@ import { useProfile } from '@/hooks/useProfile';
 import { useMediaAssets } from '@/hooks/useMediaAssets';
 import { postDate, postTab } from '@/lib/postDate';
 import { cn } from '@/lib/utils';
+import { AiAskBar } from '@/components/AiAskBar';
 
 const WEEKLY_GOAL = 3;
 
@@ -175,6 +176,7 @@ export default function Dashboard() {
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">{format(now, t('EEE, MMM d yyyy')).replace(/^./, (c) => c.toUpperCase())}</p>
           </div>
+          <AiAskBar />
         </div>
 
         {/* Getting started */}

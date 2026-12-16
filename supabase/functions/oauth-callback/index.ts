@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { verifyState, type OAuthState } from '../_shared/oauthState.ts';
+import { listPages } from '../_shared/meta.ts';
 
 function withError(redirectUrl: string, message: string): string {
   const u = new URL(redirectUrl);
@@ -104,11 +105,68 @@ serve(async (req) => {
         expiresIn = longTokens.expires_in ?? 5184000; // ~60 days
       }
 
-      const meRes = await fetch(`https://graph.facebook.com/v25.0/me?fields=id,name,picture&access_token=${accessToken}`);
+      const meRes = await fetch(`https://graph.facebook.com/v25.0/me?fields=id&access_token=${accessToken}`);
       const me = await meRes.json();
-      username = me.name ?? '';
-      platformUserId = me.id;
-      avatarUrl = me.picture?.data?.url ?? '';
+
+      // Each Page / Instagram account becomes its own channel, like TikTok accounts.
+      // Page tokens made from a long-lived user token do not expire.
+      const isIg = state.platform === 'instagram';
+      const pages = await listPages(accessToken);
+      const channels = isIg
+        ? pages.filter((p) => p.instagram).map((p) => ({
+            platform_user_id: p.instagram!.id,
+            username: `@${p.instagram!.username ?? p.instagram!.id}`,
+            avatar_url: p.instagram!.profile_picture_url ?? '',
+            access_token: p.access_token,
+            platform_settings: { kind: 'ig', page_id: p.id, page_name: p.name },
+          }))
+        : pages.map((p) => ({
+            platform_user_id: p.id,
+            username: p.name,
+            avatar_url: p.picture ?? '',
+            access_token: p.access_token,
+            platform_settings: { kind: 'page' },
+          }));
+      if (channels.length === 0) {
+        throw new Error(isIg
+          ? 'No Instagram professional account found. Link an Instagram Business or Creator account to one of your Facebook Pages, then reconnect.'
+          : 'No Facebook Page found. Reconnect Facebook and select at least one Page.');
+      }
+
+      // The Facebook profile used to be the channel: its Pages / accounts replace it.
+      if (me.id) {
+        await supabaseAdmin
+          .from('social_accounts')
+          .update({ connected: false })
+          .eq('user_id', state.user_id)
+          .eq('platform', state.platform)
+          .eq('platform_user_id', me.id);
+      }
+
+      let skipped = 0;
+      let limit: string | undefined;
+      for (const c of channels) {
+        const { error } = await supabaseAdmin.from('social_accounts').upsert({
+          user_id: state.user_id,
+          platform: state.platform,
+          ...c,
+          connected: true,
+          connected_at: new Date().toISOString(),
+          connection_mode: 'auto',
+          refresh_token: null,
+          token_expires_at: null,
+        }, { onConflict: 'user_id,platform,platform_user_id' });
+        if (!error) continue;
+        const l = error.message?.match(/ACCOUNT_LIMIT:(\d+)/)?.[1];
+        if (!l) throw error;
+        limit = l;
+        skipped++;
+      }
+      if (limit && skipped === channels.length) throw new Error(`ACCOUNT_LIMIT:${limit}`);
+      const done = new URL(state.redirect_url);
+      // Some Pages / accounts did not fit in the plan: the app says how many.
+      if (limit) done.searchParams.set('limited', `${skipped}:${limit}`);
+      return Response.redirect(done.toString(), 302);
 
     } else if (state.platform === 'tiktok') {
       const clientKey = Deno.env.get('TIKTOK_CLIENT_KEY')!;

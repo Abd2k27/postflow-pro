@@ -44,14 +44,17 @@ function useMetaPages(platform: 'facebook' | 'instagram', accountId?: string) {
         body: { platform, workspace_id: wsId, account_id: accountId },
       });
       if (error) throw error;
-      return (data?.pages ?? []) as MetaPage[];
+      return { pages: (data?.pages ?? []) as MetaPage[], channel: Boolean(data?.channel) };
     },
     staleTime: 1000 * 60,
   });
 }
 
 export function MetaSettings({ platform, onChange, accountId, accountLabel }: MetaSettingsProps) {
-  const { data: pages, isLoading, error } = useMetaPages(platform, accountId);
+  const { data, isLoading, error } = useMetaPages(platform, accountId);
+  const pages = data?.pages;
+  // A Page / Instagram channel publishes to itself: no destination to pick.
+  const isChannel = Boolean(data?.channel);
   const isFacebook = platform === 'facebook';
   const { t } = useTranslation();
 
@@ -112,7 +115,7 @@ export function MetaSettings({ platform, onChange, accountId, accountLabel }: Me
           </Alert>
         )}
 
-        {options.length > 0 && (
+        {options.length > 0 && !isChannel && (
           <div className="space-y-2">
             <Label className="text-xs font-semibold">
               {isFacebook ? t('Publish to Page') : t('Publish to Instagram account')}
@@ -133,6 +136,14 @@ export function MetaSettings({ platform, onChange, accountId, accountLabel }: Me
                 : t('Images must be JPEG. Videos are published as Reels.')}
             </p>
           </div>
+        )}
+
+        {options.length > 0 && isChannel && (
+          <p className="text-[11px] text-muted-foreground">
+            {isFacebook
+              ? t('Posts are published publicly on this Page, with your image or video attached.')
+              : t('Images must be JPEG. Videos are published as Reels.')}
+          </p>
         )}
 
         {!isFacebook && options.length > 0 && (

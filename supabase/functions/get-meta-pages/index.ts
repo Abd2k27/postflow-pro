@@ -1,6 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { listPages } from '../_shared/meta.ts';
+import { isMetaChannel, pagesFor } from '../_shared/meta.ts';
 import { resolveWorkspace } from '../_shared/workspace.ts';
 import { findAccount } from '../_shared/accounts.ts';
 
@@ -37,9 +37,11 @@ serve(async (req) => {
     );
     if (!account?.access_token) return json({ error: 'Account not connected' }, 400);
 
-    const pages = await listPages(account.access_token);
+    const pages = await pagesFor(account);
     return json({
       pages: pages.map(({ access_token: _t, ...p }) => p),
+      // A Page / Instagram channel publishes to itself: nothing to choose.
+      channel: isMetaChannel(account),
     });
   } catch (err) {
     return json({ error: err.message }, 400);

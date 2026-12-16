@@ -61,3 +61,33 @@ export async function listPages(userAccessToken: string): Promise<MetaPage[]> {
   );
   return direct.filter((p): p is MetaPage => p !== null);
 }
+
+/**
+ * Each Facebook Page and Instagram account is its own channel (platform_settings.kind
+ * 'page' / 'ig', with the Page token). Older connections are a Facebook profile that
+ * gives access to all its Pages.
+ */
+// deno-lint-ignore no-explicit-any
+export const isMetaChannel = (account: any) => ['page', 'ig'].includes(account?.platform_settings?.kind);
+
+/** The Page a channel publishes with, else the Pages of a profile connection. */
+// deno-lint-ignore no-explicit-any
+export async function pagesFor(account: any): Promise<MetaPage[]> {
+  const s = account?.platform_settings ?? {};
+  if (s.kind === 'page') {
+    return [{ id: account.platform_user_id, name: account.username ?? '', access_token: account.access_token, picture: account.avatar_url || undefined }];
+  }
+  if (s.kind === 'ig') {
+    return [{
+      id: s.page_id,
+      name: s.page_name ?? '',
+      access_token: account.access_token,
+      instagram: {
+        id: account.platform_user_id,
+        username: String(account.username ?? '').replace(/^@/, ''),
+        profile_picture_url: account.avatar_url || undefined,
+      },
+    }];
+  }
+  return listPages(account.access_token);
+}

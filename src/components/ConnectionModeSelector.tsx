@@ -28,8 +28,8 @@ const REQUIREMENTS: Partial<Record<Platform, { text: string; linkLabel: string; 
 // The platform connects the account signed in on this browser: how to add a different one.
 const ANOTHER_ACCOUNT_HINT: Partial<Record<Platform, string>> = {
   tiktok: 'To add another TikTok account, first sign out of TikTok on tiktok.com (or switch account there): TikTok connects the account signed in on this browser.',
-  facebook: 'All the Pages you grant are available in the composer. To add another Facebook profile, first switch profile on facebook.com.',
-  instagram: 'All the Instagram accounts linked to the Pages you grant are available in the composer. To add another Facebook profile, first switch profile on facebook.com.',
+  facebook: 'Each Page you select in Facebook becomes its own channel. To add Pages later, click Add an account and select them.',
+  instagram: 'Each Instagram account linked to the Pages you select becomes its own channel. To add accounts later, click Add an account and select their Pages.',
 };
 
 interface ConnectionModeSelectorProps {
