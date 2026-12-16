@@ -5,6 +5,7 @@ import { findAccount } from '../_shared/accounts.ts';
 import { publishLinkedInPost, type LinkedInMedia } from '../_shared/linkedin.ts';
 import { fetchTikTokPublishStatus, tiktokError } from '../_shared/tiktok.ts';
 import { PUBLISHERS, workspaceRole } from '../_shared/workspace.ts';
+import { freshGoogleToken } from '../_shared/google.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -475,13 +476,15 @@ async function publishToYouTube(post: any, account: any, supabaseAdmin: any): Pr
     },
   };
 
+  const accessToken = await freshGoogleToken(supabaseAdmin, account);
+
   // Step 1: Initiate resumable upload
   const initRes = await fetch(
     'https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',
     {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${account.access_token}`,
+        Authorization: `Bearer ${accessToken}`,
         'Content-Type': 'application/json; charset=UTF-8',
         'X-Upload-Content-Length': String(videoBlob.size),
         'X-Upload-Content-Type': contentType,
