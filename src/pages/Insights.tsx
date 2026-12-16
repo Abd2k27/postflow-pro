@@ -197,14 +197,14 @@ export default function Insights() {
         ) : (
           <>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Kpi label={t('Posts published')} value={stats.published} icon={Send} tone="bg-pastel-sky text-sky-900" />
-              <Kpi label={t('Likes and reactions')} value={stats.total.likes} icon={Heart} tone="bg-pastel-peach text-orange-900" />
-              <Kpi label={t('Comments')} value={stats.total.comments} icon={MessageCircle} tone="bg-pastel-mint text-emerald-900" />
+              <Kpi label={t('Posts published')} value={stats.published} icon={Send} tone="bg-pastel-sky text-sky-900 dark:text-sky-200" />
+              <Kpi label={t('Likes and reactions')} value={stats.total.likes} icon={Heart} tone="bg-pastel-peach text-orange-900 dark:text-orange-200" />
+              <Kpi label={t('Comments')} value={stats.total.comments} icon={MessageCircle} tone="bg-pastel-mint text-emerald-900 dark:text-emerald-200" />
               <Kpi
                 label={t('Interactions per post')}
                 value={stats.measured ? (stats.all / stats.measured).toFixed(1) : '–'}
                 icon={Repeat2}
-                tone="bg-pastel-lilac text-violet-900"
+                tone="bg-pastel-lilac text-violet-900 dark:text-violet-200"
               />
             </div>
 

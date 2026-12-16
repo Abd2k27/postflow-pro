@@ -65,7 +65,7 @@ export function AiAssistMenu({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger className="flex shrink-0 items-center gap-1 rounded-full bg-pastel-lilac px-2.5 py-1 text-xs font-semibold text-violet-900 transition hover:brightness-95">
+      <PopoverTrigger className="flex shrink-0 items-center gap-1 rounded-full bg-pastel-lilac px-2.5 py-1 text-xs font-semibold text-violet-900 dark:text-violet-200 transition hover:brightness-95">
         {ai.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />} {t('AI Assistant')}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 rounded-2xl p-2">

@@ -75,6 +75,8 @@ import { BioSection, HashtagsSection, LinksSection } from '@/pages/settings/Cont
 import { cn } from '@/lib/utils';
 import { LANGUAGES, setLanguage, type Language } from '@/i18n';
 import { PLATFORM_CONFIG } from '@/types/post';
+import { AccentPicker, BackgroundPicker, ThemeModePicker } from '@/components/ThemePicker';
+import { useApplyAppTheme } from '@/hooks/useAppTheme';
 
 const SECTIONS = [
   {
@@ -131,10 +133,15 @@ function Block({ title, description, children, action }: { title: string; descri
   );
 }
 
-function Row({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+function Row({ title, description, children, stacked }: { title: string; description?: string; children: React.ReactNode; stacked?: boolean }) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-col gap-3 border-b border-border/70 py-5 first:pt-0 last:border-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+    <div
+      className={cn(
+        'flex flex-col gap-3 border-b border-border/70 py-5 first:pt-0 last:border-0 last:pb-0',
+        !stacked && 'sm:flex-row sm:items-center sm:justify-between'
+      )}
+    >
       <div className="max-w-md">
         <p className="text-sm font-semibold">{t(title)}</p>
         {description && <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{t(description)}</p>}
@@ -349,6 +356,15 @@ function PreferencesSection() {
   const { t } = useTranslation();
   return (
     <Block title="Preferences">
+      <Row stacked title="Appearance" description="Light, dark, or follow your device's setting.">
+        <ThemeModePicker />
+      </Row>
+      <Row title="Background" description="A neutral background, a color of your choice, or a gradient." stacked>
+        <BackgroundPicker />
+      </Row>
+      <Row title="Accent color" description="The color of buttons, links and highlights. Pick the last swatch for any color." stacked>
+        <AccentPicker />
+      </Row>
       <Row title="Language" description="The language of the PostFlow Pro interface.">
         <LanguageSelect />
       </Row>
@@ -958,10 +974,11 @@ export default function SettingsPage() {
     setMobileOpen(false);
   };
   const current = ALL_ITEMS.find((i) => i.id === section)!;
+  useApplyAppTheme();
 
   return (
-    <div className="flex min-h-screen bg-background">
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 overflow-y-auto border-r border-border/80 p-4 md:block">
+    <div className="app-shell flex min-h-screen bg-background">
+      <aside className="app-aside sticky top-0 hidden h-screen w-60 shrink-0 overflow-y-auto border-r border-border/80 p-4 md:block">
         <SettingsNav section={section} onPick={pick} />
       </aside>
       <main className="min-w-0 flex-1">

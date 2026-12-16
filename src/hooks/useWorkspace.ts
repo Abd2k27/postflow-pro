@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWorkspaceId } from '@/contexts/WorkspaceContext';
 import i18n from '@/i18n';
+import type { AccentId, Background, ThemeMode } from '@/lib/theme';
 
 /* ---------------- Tags ---------------- */
 
@@ -123,6 +124,9 @@ export interface Preferences {
   landingPage: '/dashboard' | '/history' | '/create';
   defaultPostingAction: 'queue' | 'now' | 'custom';
   language?: 'en' | 'fr';
+  theme?: ThemeMode;
+  accent?: AccentId;
+  background?: Background;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -163,6 +167,14 @@ export function useSavePreferences() {
       const { error } = await supabase.from('profiles').update({ preferences: next }).eq('id', user!.id);
       if (error) throw error;
       return next;
+    },
+    onMutate: (patch) => {
+      const previous = qc.getQueryData<Preferences>(['preferences', user?.id]);
+      qc.setQueryData(['preferences', user?.id], { ...DEFAULT_PREFERENCES, ...previous, ...patch });
+      return { previous };
+    },
+    onError: (_e, _patch, ctx) => {
+      if (ctx?.previous) qc.setQueryData(['preferences', user?.id], ctx.previous);
     },
     onSuccess: (next) => qc.setQueryData(['preferences', user?.id], next),
   });

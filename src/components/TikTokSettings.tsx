@@ -174,7 +174,7 @@ export function TikTokSettings({ onChange }: TikTokSettingsProps) {
             <p className="text-[10px] text-destructive">{t('Please manually select a privacy level.')}</p>
           )}
           {!DIRECT_POST_AUDITED && privacy && privacy !== 'SELF_ONLY' && (
-            <p className="text-[10px] font-medium text-amber-600 flex items-start gap-1">
+            <p className="text-[10px] font-medium text-amber-600 dark:text-amber-400 flex items-start gap-1">
               <AlertCircle className="mt-px h-3 w-3 shrink-0" />
               {t('TikTok has not cleared PostFlow Pro for public posts yet: choose "Only me" for now, then change the visibility in the TikTok app.')}
             </p>

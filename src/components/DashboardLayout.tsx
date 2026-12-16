@@ -2,7 +2,9 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/AppSidebar';
-import { Languages, LogOut, Settings, Users } from 'lucide-react';
+import { Languages, LogOut, Palette, Settings, Users } from 'lucide-react';
+import { useApplyAppTheme, useSetTheme, useThemeChoice } from '@/hooks/useAppTheme';
+import { THEME_MODES } from '@/components/ThemePicker';
 import { useCurrentWorkspace } from '@/contexts/WorkspaceContext';
 import { LANGUAGES, setLanguage, type Language } from '@/i18n';
 import { usePreferences, useSavePreferences } from '@/hooks/useWorkspace';
@@ -46,6 +48,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     savePrefs.mutate({ language: lang });
   };
 
+  useApplyAppTheme();
+  const theme = useThemeChoice();
+  const setTheme = useSetTheme();
+
   // Apply the language saved on the account once per session (e.g. on a new device).
   const { prefs } = usePreferences();
   const synced = useRef(false);
@@ -57,10 +63,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <SidebarProvider>
-      <div className="flex min-h-screen w-full bg-background">
+      <div className="app-shell flex min-h-screen w-full bg-background">
         <AppSidebar />
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border/70 bg-background/80 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+          <header className="app-header sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border/70 bg-background/80 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/70">
             <div className="flex min-w-0 items-center gap-3">
               <SidebarTrigger className="text-muted-foreground" />
               {inTeamWorkspace && (
@@ -111,6 +117,18 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                   <DropdownMenuItem key={l.id} onClick={() => switchLanguage(l.id)} className="justify-between">
                     {l.label}
                     {i18n.language === l.id && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+                  <Palette className="h-3.5 w-3.5" /> {t('Appearance')}
+                </DropdownMenuLabel>
+                {THEME_MODES.map((m) => (
+                  <DropdownMenuItem key={m.id} onClick={() => setTheme({ mode: m.id }).catch(() => undefined)} className="justify-between">
+                    <span className="flex items-center gap-2">
+                      <m.icon className="h-4 w-4" /> {t(m.label)}
+                    </span>
+                    {theme.mode === m.id && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
                   </DropdownMenuItem>
                 ))}
                 <DropdownMenuSeparator />
