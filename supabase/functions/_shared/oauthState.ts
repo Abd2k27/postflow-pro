@@ -10,6 +10,8 @@ export interface OAuthState {
   redirect_url: string;
   code_verifier?: string;
   csrf?: string;
+  /** LinkedIn: which app was used (member profile or company Pages). */
+  linkedin_app?: 'profile' | 'pages';
 }
 
 const enc = new TextEncoder();

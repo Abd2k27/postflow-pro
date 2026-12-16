@@ -2,6 +2,48 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { verifyState, type OAuthState } from '../_shared/oauthState.ts';
 import { listPages } from '../_shared/meta.ts';
+import { linkedinMember, linkedinPages, linkedinTokens } from '../_shared/linkedin.ts';
+
+interface Channel {
+  platform_user_id: string;
+  username: string;
+  avatar_url: string;
+  access_token: string;
+  refresh_token?: string | null;
+  token_expires_at?: string | null;
+  platform_settings: Record<string, unknown>;
+}
+
+/**
+ * Saves several channels from one sign-in (Facebook Pages, Instagram accounts, LinkedIn
+ * Pages). Those that do not fit in the plan are skipped; the app says how many.
+ */
+// deno-lint-ignore no-explicit-any
+async function saveChannels(admin: any, state: OAuthState, channels: Channel[]): Promise<Response> {
+  let skipped = 0;
+  let limit: string | undefined;
+  for (const c of channels) {
+    const { error } = await admin.from('social_accounts').upsert({
+      user_id: state.user_id,
+      platform: state.platform,
+      refresh_token: null,
+      token_expires_at: null,
+      ...c,
+      connected: true,
+      connected_at: new Date().toISOString(),
+      connection_mode: 'auto',
+    }, { onConflict: 'user_id,platform,platform_user_id' });
+    if (!error) continue;
+    const l = error.message?.match(/ACCOUNT_LIMIT:(\d+)/)?.[1];
+    if (!l) throw error;
+    limit = l;
+    skipped++;
+  }
+  if (limit && skipped === channels.length) throw new Error(`ACCOUNT_LIMIT:${limit}`);
+  const done = new URL(state.redirect_url);
+  if (limit) done.searchParams.set('limited', `${skipped}:${limit}`);
+  return Response.redirect(done.toString(), 302);
+}
 
 function withError(redirectUrl: string, message: string): string {
   const u = new URL(redirectUrl);
@@ -143,30 +185,40 @@ serve(async (req) => {
           .eq('platform_user_id', me.id);
       }
 
-      let skipped = 0;
-      let limit: string | undefined;
-      for (const c of channels) {
-        const { error } = await supabaseAdmin.from('social_accounts').upsert({
-          user_id: state.user_id,
-          platform: state.platform,
-          ...c,
-          connected: true,
-          connected_at: new Date().toISOString(),
-          connection_mode: 'auto',
-          refresh_token: null,
-          token_expires_at: null,
-        }, { onConflict: 'user_id,platform,platform_user_id' });
-        if (!error) continue;
-        const l = error.message?.match(/ACCOUNT_LIMIT:(\d+)/)?.[1];
-        if (!l) throw error;
-        limit = l;
-        skipped++;
+      return await saveChannels(supabaseAdmin, state, channels);
+
+    } else if (state.platform === 'linkedin') {
+      // Member profile, or the company Pages the member manages (separate LinkedIn app).
+      const app = state.linkedin_app === 'pages' ? 'pages' : 'profile';
+      const tokens = await linkedinTokens(app, { grant_type: 'authorization_code', code, redirect_uri: redirectUri });
+      const expiresAt = new Date(Date.now() + (tokens.expires_in ?? 5184000) * 1000).toISOString();
+      const common = {
+        access_token: tokens.access_token,
+        refresh_token: tokens.refresh_token ?? null,
+        token_expires_at: expiresAt,
+      };
+
+      if (app === 'profile') {
+        const me = await linkedinMember(tokens.access_token);
+        if (!me.id) throw new Error('Could not identify the account. Please try again.');
+        return await saveChannels(supabaseAdmin, state, [{
+          platform_user_id: me.id,
+          username: me.name,
+          avatar_url: me.picture,
+          ...common,
+          platform_settings: { kind: 'person', urn: `urn:li:person:${me.id}`, app },
+        }]);
       }
-      if (limit && skipped === channels.length) throw new Error(`ACCOUNT_LIMIT:${limit}`);
-      const done = new URL(state.redirect_url);
-      // Some Pages / accounts did not fit in the plan: the app says how many.
-      if (limit) done.searchParams.set('limited', `${skipped}:${limit}`);
-      return Response.redirect(done.toString(), 302);
+
+      const pages = await linkedinPages(tokens.access_token);
+      if (pages.length === 0) throw new Error('No LinkedIn Page found. You must be an admin of the Page.');
+      return await saveChannels(supabaseAdmin, state, pages.map((p) => ({
+        platform_user_id: p.urn,
+        username: p.name,
+        avatar_url: '',
+        ...common,
+        platform_settings: { kind: 'org', urn: p.urn, app },
+      })));
 
     } else if (state.platform === 'tiktok') {
       const clientKey = Deno.env.get('TIKTOK_CLIENT_KEY')!;
