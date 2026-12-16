@@ -1,7 +1,7 @@
 import { SUPPORT_EMAIL } from '@/lib/site';
 import { countWords, LegalCallout, LegalSection, type LegalSectionContent, PublicLegalLayout } from '@/components/PublicLegalLayout';
 
-const lastUpdated = 'March 15, 2026';
+const lastUpdated = 'December 16, 2026';
 
 const sections: LegalSectionContent[] = [
   {
@@ -92,14 +92,29 @@ const sections: LegalSectionContent[] = [
     ],
   },
   {
-    title: '12. Changes to This Privacy Policy',
+    title: '12. YouTube and Google User Data',
+    paragraphs: [
+      'PostFlow Pro uses YouTube API Services to let you publish videos to your own YouTube channel. By connecting a YouTube channel, you agree to be bound by the YouTube Terms of Service (https://www.youtube.com/t/terms). Google\'s handling of your data is described in the Google Privacy Policy (https://policies.google.com/privacy).',
+      'When you connect a channel, you grant PostFlow Pro two permissions. We use them only as follows:',
+    ],
+    items: [
+      'youtube.readonly: we read your channel ID, channel name, and channel picture, to show which channel is connected. We do not read your other videos, comments, subscribers, or analytics.',
+      'youtube.upload: we upload the videos you create in PostFlow Pro to your channel, with the title, description, and privacy setting you choose, at the time you publish or schedule them. We do not edit or delete videos on your channel.',
+      'We store the access and refresh tokens Google gives us on encrypted storage, together with your channel ID, name, and picture, and the ID of each video we publish for you. Tokens are deleted when you disconnect the channel or delete your PostFlow Pro account.',
+      'We do not share YouTube or Google user data with anyone, except Google itself to carry out your request. We do not sell it, use it for advertising, or use it to train artificial intelligence or machine learning models.',
+      'PostFlow Pro\'s use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy (https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.',
+      'You can revoke PostFlow Pro\'s access at any time by clicking Disconnect in Connected Accounts, or from your Google security settings (https://myaccount.google.com/permissions). Revoking from Google makes our stored tokens stop working right away. Disconnecting in PostFlow Pro revokes our access with Google and deletes the tokens we stored.',
+    ],
+  },
+  {
+    title: '13. Changes to This Privacy Policy',
     paragraphs: [
       'We may update this Privacy Policy from time to time to reflect changes in the Service, our data practices, or legal requirements. When we do, we will post the revised version and update the Last updated date.',
       'Your continued use of the Service after the effective date of an updated Privacy Policy is subject to the revised Policy.',
     ],
   },
   {
-    title: '13. Contact',
+    title: '14. Contact',
     paragraphs: [
       `If you have questions, requests, or concerns about this Privacy Policy or our privacy practices, including data access or deletion requests, please contact us at ${SUPPORT_EMAIL}.`,
     ],

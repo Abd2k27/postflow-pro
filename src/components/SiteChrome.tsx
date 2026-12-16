@@ -47,7 +47,7 @@ export function SiteFooter({ onHome = false }: { onHome?: boolean }) {
             <span className="font-bold tracking-tight">{t('PostFlow Pro')}</span>
           </div>
           <p className="text-sm text-muted-foreground">
-            {t('Publish and schedule to Facebook, Instagram and TikTok from one place.')}
+            {t('Publish and schedule to Facebook, Instagram, TikTok, LinkedIn and YouTube from one place.')}
           </p>
         </div>
         <div className="grid grid-cols-2 gap-10 text-sm sm:grid-cols-3">

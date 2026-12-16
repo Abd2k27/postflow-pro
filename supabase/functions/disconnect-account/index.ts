@@ -49,7 +49,15 @@ serve(async (req) => {
             body: new URLSearchParams({ token: account.access_token }),
           });
         }
-        // Other platforms: Meta and Google don't have simple revoke endpoints from server
+        if (account.platform === 'youtube') {
+          // Revoking the refresh token removes PostFlow Pro from the user's Google account
+          await fetch('https://oauth2.googleapis.com/revoke', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ token: account.refresh_token || account.access_token }),
+          });
+        }
+        // Other platforms (Meta, TikTok, LinkedIn): tokens are cleared below
       } catch {
         // Token revocation is best-effort
       }
