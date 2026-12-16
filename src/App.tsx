@@ -27,6 +27,7 @@ import NotFound from "./pages/NotFound";
 import Join from "./pages/Join";
 import PublicBioPage from "./pages/BioPage";
 import ShortLink from "./pages/ShortLink";
+import Insights from "./pages/Insights";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -63,6 +64,7 @@ const App = () => (
             <Route path="/post/:id" element={<ProtectedRoute><PostDetail /></ProtectedRoute>} />
             <Route path="/accounts" element={<ProtectedRoute><ConnectedAccounts /></ProtectedRoute>} />
             <Route path="/media" element={<ProtectedRoute><MediaLibrary /></ProtectedRoute>} />
+            <Route path="/insights" element={<ProtectedRoute><Insights /></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
             <Route path="/join/:token" element={<Join />} />
             <Route path="/bio/:slug" element={<PublicBioPage />} />

@@ -26,6 +26,7 @@ import { PLATFORM_CONFIG, type Platform, type Post } from '@/types/post';
 import { useCurrentWorkspace } from '@/contexts/WorkspaceContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useMemberNames } from '@/hooks/useTeam';
+import { MetricsLine } from '@/components/MetricsLine';
 
 const TABS: { id: PublishTab; label: string; empty: string }[] = [
   { id: 'queue', label: 'Queue', empty: 'Nothing scheduled yet. Plan a post and it will wait here until it goes out.' },
@@ -94,6 +95,7 @@ function PostRow({
                   <Icon className="h-2.5 w-2.5" />
                 </span>
                 <StatusBadge status={pp.status} />
+                {pp.metrics && <MetricsLine metrics={pp.metrics} className="ml-1" />}
               </span>
             );
           })}
