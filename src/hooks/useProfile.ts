@@ -24,7 +24,7 @@ function toProfile(row: any): Profile {
     avatarUrl: row.avatar_url,
     plan: row.plan,
     postLimit: row.post_limit,
-    accountLimit: row.account_limit ?? 3,
+    accountLimit: row.account_limit ?? 5,
     notifyPublish: row.notify_publish,
     notifyFailure: row.notify_failure,
     onboardingCompleted: row.onboarding_completed ?? false,

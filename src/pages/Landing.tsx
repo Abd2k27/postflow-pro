@@ -431,7 +431,7 @@ export default function Landing() {
                 <span className="text-muted-foreground">{t('during early access')}</span>
               </p>
               <ul className="mt-8 space-y-3 text-sm">
-                {['Facebook, Instagram & TikTok', 'Up to 3 social accounts', 'Publish now or schedule', 'Calendar & media library', 'Email support'].map((f) => (
+                {['Facebook, Instagram & TikTok', 'Up to 5 social accounts', 'Publish now or schedule', 'Calendar & media library', 'Email support'].map((f) => (
                   <li key={f} className="flex items-center gap-3"><Check className="h-4 w-4" /> {t(f)}</li>
                 ))}
               </ul>

@@ -761,7 +761,7 @@ export const fr: Record<string, string> = {
   "Untitled article": "Article sans titre",
   "Untitled post": "Post sans titre",
   "Up next": "À venir",
-  "Up to 3 social accounts": "Jusqu'à 3 comptes sociaux",
+  "Up to 5 social accounts": "Jusqu'à 5 comptes sociaux",
   "Up to {{count}} images per post": "{{count}} images maximum par post",
   "Update": "Mettre à jour",
   "Updated {{date}} · refreshed automatically every 6 hours": "Mis à jour le {{date}} · actualisé automatiquement toutes les 6 heures",
