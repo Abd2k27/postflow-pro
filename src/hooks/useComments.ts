@@ -16,7 +16,7 @@ export interface Comment {
 }
 
 /** Per channel post: its comments, or why they could not be read. */
-export type CommentsResult = Record<string, { comments?: Comment[]; error?: 'permission' | 'disconnected' | 'failed' }>;
+export type CommentsResult = Record<string, { comments?: Comment[]; error?: 'permission' | 'disconnected' | 'deleted' | 'failed' }>;
 
 async function errorMessage(error: unknown, fallback: string): Promise<string> {
   const body = await (error as { context?: Response }).context?.json?.().catch(() => null);

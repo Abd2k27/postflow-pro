@@ -48,6 +48,8 @@ async function graph(path: string, token: string, init?: RequestInit): Promise<a
 
 /** Meta's "permission missing" errors: (#10) / (#200) / (#3) / OAuth (190 is an expired token). */
 const isPermissionError = (e: unknown) => e instanceof MetaError && [3, 10, 190, 200].includes(e.code ?? 0);
+/** (#100) "Object ... does not exist": the post was deleted on Facebook / Instagram. */
+const isDeleted = (e: unknown) => e instanceof MetaError && e.code === 100 && /does not exist/i.test(e.message);
 
 // deno-lint-ignore no-explicit-any
 type Row = any;
@@ -158,9 +160,10 @@ serve(async (req) => {
       .eq('user_id', ownerId)
       .eq('connected', true)
       .in('platform', SUPPORTED);
+    // The post's own channel; posts made before Pages / Instagram accounts became separate
+    // channels point to an account that no longer exists: use a channel of the same network.
     const accountFor = (r: Row) =>
-      accounts?.find((a: Row) => a.id === r.account_id) ??
-      (r.account_id ? undefined : accounts?.find((a: Row) => a.platform === r.platform));
+      accounts?.find((a: Row) => a.id === r.account_id) ?? accounts?.find((a: Row) => a.platform === r.platform);
 
     if (body.action === 'reply') {
       await requireRole(admin, user.id, ownerId, PUBLISHERS);
@@ -180,7 +183,7 @@ serve(async (req) => {
     }
 
     // list
-    const result: Record<string, { comments?: Comment[]; error?: string }> = {};
+    const result: Record<string, { comments?: Comment[]; error?: string; detail?: string }> = {};
     await Promise.all(
       (rows ?? []).map(async (row: Row) => {
         const account = accountFor(row);
@@ -192,7 +195,8 @@ serve(async (req) => {
           result[row.id] = { comments: await listComments(account, row) };
         } catch (e) {
           console.error('comments', row.platform, (e as Error).message);
-          result[row.id] = { error: isPermissionError(e) ? 'permission' : 'failed' };
+          // detail: Meta's own message, to diagnose (never contains tokens)
+          result[row.id] = { error: isDeleted(e) ? 'deleted' : isPermissionError(e) ? 'permission' : 'failed', detail: (e as Error).message };
         }
       })
     );

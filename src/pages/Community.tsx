@@ -201,8 +201,19 @@ function CommentCard({
 function CommentErrors({ errors }: { errors: { platform: Platform; error: string }[] }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const deleted = errors.filter((e) => e.error === 'deleted');
+  const others = errors.filter((e) => e.error !== 'deleted');
   if (errors.length === 0) return null;
-  const reconnect = errors.filter((e) => e.error !== 'failed');
+  if (others.length === 0)
+    return (
+      <p className="flex items-center gap-2 rounded-2xl bg-muted px-4 py-3 text-xs text-muted-foreground">
+        <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+        {t('This post no longer exists on {{channels}}.', {
+          channels: [...new Set(deleted.map((e) => PLATFORM_CONFIG[e.platform].label))].join(', '),
+        })}
+      </p>
+    );
+  const reconnect = others.filter((e) => e.error !== 'failed');
   return (
     <div className="flex items-start gap-2.5 rounded-2xl bg-pastel-sun/50 px-4 py-3 text-xs leading-relaxed">
       <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -315,11 +326,11 @@ function AllComments({ posts, channel, canReply }: { posts: Post[]; channel: Pla
           </Button>
         </div>
         {error && <CommentErrors errors={[{ platform: 'facebook', error: 'failed' }]} />}
-        <CommentErrors errors={collectErrors(posts, data, channel)} />
+        <CommentErrors errors={collectErrors(posts, data, channel).filter((e) => e.error !== 'deleted')} />
         {isLoading ? (
           [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full rounded-2xl" />)
         ) : threads.length === 0 ? (
-          !error && collectErrors(posts, data, channel).length === 0 && <NoComments text={t('Comments on your Facebook and Instagram posts will show up here, in a single inbox.')} />
+          !error && collectErrors(posts, data, channel).every((e) => e.error === 'deleted') && <NoComments text={t('Comments on your Facebook and Instagram posts will show up here, in a single inbox.')} />
         ) : (
           threads.map(({ c, pp, post }) => (
             <CommentCard

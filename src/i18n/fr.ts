@@ -746,6 +746,7 @@ export const fr: Record<string, string> = {
   "This or that?": "Ceci ou cela ?",
   "This page does not exist": "Cette page n'existe pas",
   "This permanently deletes your PostFlow Pro account, including scheduled posts, media library and connected channels. This cannot be undone.": "Cela supprime définitivement votre compte PostFlow Pro, y compris les posts programmés, la médiathèque et les réseaux connectés. Action irréversible.",
+  "This post no longer exists on {{channels}}.": "Ce post n'existe plus sur {{channels}}.",
   "This setting limits who can interact with your post on X.": "Ce réglage limite qui peut interagir avec votre post sur X.",
   "This TikTok account has reached its posting limit for now. Please try again later.": "Ce compte TikTok a atteint sa limite de publication pour le moment. Réessayez plus tard.",
   "Thu": "Jeu",
