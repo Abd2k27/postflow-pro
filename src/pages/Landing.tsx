@@ -24,7 +24,7 @@ import { PlatformIcons, PLATFORM_TILE } from '@/components/PlatformIcon';
 import { SUPPORT_EMAIL } from '@/lib/site';
 import { cn } from '@/lib/utils';
 import { PLATFORM_CONFIG, type Platform } from '@/types/post';
-import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { SiteFooter, SiteHeader } from '@/components/SiteChrome';
 
 const LIVE: { id: Platform; name: string }[] = [
   { id: 'facebook', name: 'Facebook' },
@@ -262,30 +262,7 @@ export default function Landing() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      {/* Navbar */}
-      <header className="sticky top-0 z-50 w-full bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-        <div className="container flex h-16 items-center justify-between">
-          <Link to="/" className="flex items-center gap-2.5">
-            <img src="/Postflow_Pro.png" alt={t('PostFlow Pro')} className="h-8 w-8 rounded-lg object-cover" />
-            <span className="whitespace-nowrap text-lg font-bold tracking-tight">{t('PostFlow Pro')}</span>
-          </Link>
-          <nav className="hidden items-center gap-8 text-sm font-medium text-muted-foreground lg:flex">
-            <a href="#features" className="transition-colors hover:text-foreground">{t('Features')}</a>
-            <a href="#channels" className="transition-colors hover:text-foreground">{t('Channels')}</a>
-            <a href="#pricing" className="transition-colors hover:text-foreground">{t('Pricing')}</a>
-            <a href="#faq" className="transition-colors hover:text-foreground">{t('FAQ')}</a>
-          </nav>
-          <div className="flex items-center gap-2">
-            <LanguageSwitcher />
-            <Link to="/login" className="hidden sm:block">
-              <Button variant="outline" size="sm">{t('Log in')}</Button>
-            </Link>
-            <Link to="/signup">
-              <Button size="sm">{t('Get started for free')}</Button>
-            </Link>
-          </div>
-        </div>
-      </header>
+      <SiteHeader onHome />
 
       <main className="flex-1">
         {/* Hero */}
@@ -505,41 +482,7 @@ export default function Landing() {
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-border/80">
-        <div className="container flex flex-col gap-8 py-12 md:flex-row md:items-start md:justify-between">
-          <div className="max-w-xs space-y-3">
-            <div className="flex items-center gap-2.5">
-              <img src="/Postflow_Pro.png" alt={t('PostFlow Pro')} className="h-7 w-7 rounded-lg object-cover" />
-              <span className="font-bold tracking-tight">{t('PostFlow Pro')}</span>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {t('Publish and schedule to Facebook, Instagram and TikTok from one place.')}
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-10 text-sm sm:grid-cols-3">
-            <div className="space-y-2">
-              <p className="font-semibold">{t('Product')}</p>
-              <a href="#features" className="block text-muted-foreground hover:text-foreground">{t('Features')}</a>
-              <a href="#pricing" className="block text-muted-foreground hover:text-foreground">{t('Pricing')}</a>
-              <Link to="/signup" className="block text-muted-foreground hover:text-foreground">{t('Sign up')}</Link>
-            </div>
-            <div className="space-y-2">
-              <p className="font-semibold">{t('Legal')}</p>
-              <Link to="/terms" className="block text-muted-foreground hover:text-foreground">{t('Terms of Service')}</Link>
-              <Link to="/privacy-policy" className="block text-muted-foreground hover:text-foreground">{t('Privacy Policy')}</Link>
-              <Link to="/data-deletion" className="block text-muted-foreground hover:text-foreground">{t('Data Deletion')}</Link>
-            </div>
-            <div className="space-y-2">
-              <p className="font-semibold">{t('Contact')}</p>
-              <a href={`mailto:${SUPPORT_EMAIL}`} className="block text-muted-foreground hover:text-foreground">{t('Support')}</a>
-            </div>
-          </div>
-        </div>
-        <div className="container border-t border-border/80 py-6 text-xs text-muted-foreground">
-          © {new Date().getFullYear()} PostFlow Pro. Facebook and Instagram are trademarks of Meta Platforms, Inc. TikTok is a trademark of ByteDance Ltd.
-        </div>
-      </footer>
+      <SiteFooter onHome />
     </div>
   );
 }

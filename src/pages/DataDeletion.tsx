@@ -1,4 +1,4 @@
-import { LegalSection, type LegalSectionContent, PublicLegalLayout } from '@/components/PublicLegalLayout';
+import { countWords, LegalSection, type LegalSectionContent, PublicLegalLayout } from '@/components/PublicLegalLayout';
 import { SUPPORT_EMAIL } from '@/lib/site';
 
 const lastUpdated = 'November 24, 2026';
@@ -42,19 +42,22 @@ const sections: LegalSectionContent[] = [
   },
 ];
 
+const EMAIL_SECTION: LegalSectionContent = { title: '5. Request deletion by email', paragraphs: [] };
+
 export default function DataDeletion() {
   return (
     <PublicLegalLayout
       title="User Data Deletion"
       description="How to delete your PostFlow Pro account and all data we store about you, including data received from Facebook, Instagram and TikTok."
       lastUpdated={lastUpdated}
+      toc={[...sections.map((s) => s.title), EMAIL_SECTION.title]}
+      words={countWords(sections) + 60}
     >
-      <div className="space-y-8">
+      <div className="space-y-10">
         {sections.map((section) => (
           <LegalSection key={section.title} section={section} />
         ))}
-        <section className="space-y-3">
-          <h2 className="text-xl font-semibold tracking-tight">5. Request deletion by email</h2>
+        <LegalSection section={EMAIL_SECTION}>
           <p className="leading-7 text-muted-foreground">
             If you can no longer sign in, you can ask us to delete your data by emailing{' '}
             <a className="font-medium text-primary hover:underline" href={`mailto:${SUPPORT_EMAIL}?subject=Data%20deletion%20request`}>
@@ -63,7 +66,7 @@ export default function DataDeletion() {
             from the email address of your account.{' '}
             We process requests within 30 days and confirm by email once deletion is complete.
           </p>
-        </section>
+        </LegalSection>
       </div>
     </PublicLegalLayout>
   );
