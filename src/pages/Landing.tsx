@@ -373,9 +373,9 @@ export default function Landing() {
           <div className="rounded-[2rem] bg-secondary px-6 py-14 text-center">
             <h2 className="text-3xl font-semibold tracking-tight">{t('Connect your channels')}</h2>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              {(['facebook', 'instagram', 'tiktok', 'twitter', 'youtube'] as Platform[]).map((id) => {
+              {(['facebook', 'instagram', 'tiktok', 'linkedin', 'youtube', 'twitter'] as Platform[]).map((id) => {
                 const Icon = PlatformIcons[id];
-                const soon = id === 'twitter' || id === 'youtube';
+                const soon = id === 'twitter' || id === 'youtube' || id === 'linkedin';
                 return (
                   <div key={id} className={cn('flex items-center gap-2.5 rounded-full border border-border/80 bg-card py-2 pl-2 pr-4 text-sm font-semibold shadow-soft', soon && 'opacity-60')}>
                     <span className={cn('flex h-8 w-8 items-center justify-center rounded-full', PLATFORM_TILE[id])}>

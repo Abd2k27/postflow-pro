@@ -66,6 +66,7 @@ const CHAR_LIMITS: Partial<Record<Platform, number>> = {
   tiktok: 2200,
   facebook: 63206,
   twitter: 280,
+  linkedin: 3000,
 };
 
 /** Either a freshly picked file or an asset already in the library. */

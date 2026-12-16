@@ -2,6 +2,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { GRAPH, isMetaChannel, pagesFor } from '../_shared/meta.ts';
 import { findAccount } from '../_shared/accounts.ts';
+import { publishLinkedInPost, type LinkedInMedia } from '../_shared/linkedin.ts';
 import { fetchTikTokPublishStatus, tiktokError } from '../_shared/tiktok.ts';
 import { PUBLISHERS, workspaceRole } from '../_shared/workspace.ts';
 
@@ -109,6 +110,8 @@ serve(async (req) => {
             stillProcessing = tiktok.processing;
           } else if (pp.platform === 'youtube') {
             platformPostId = await publishToYouTube(channelPost, account, supabaseAdmin);
+          } else if (pp.platform === 'linkedin') {
+            platformPostId = await publishToLinkedIn(channelPost, account, supabaseAdmin);
           }
 
           await supabaseAdmin
@@ -189,6 +192,24 @@ async function publishToTwitter(post: any, account: any): Promise<string> {
   const data = await res.json();
   if (!res.ok) throw new Error(data.detail || data.title || 'Twitter API error');
   return data.data.id;
+}
+
+async function publishToLinkedIn(post: any, account: any, supabaseAdmin: any): Promise<string> {
+  const settings = account.platform_settings ?? {};
+  const author = settings.urn ?? `urn:li:person:${account.platform_user_id}`;
+  // One video, or up to 20 images
+  const items = allMedia(post);
+  const video = items.find((m) => m.type === 'video');
+  const chosen = video ? [video] : items.filter((m) => m.type !== 'video').slice(0, 20);
+  const media: LinkedInMedia[] = [];
+  for (const m of chosen) {
+    const { data, error } = await supabaseAdmin.storage.from('media').download(m.storage_path);
+    if (error || !data) throw new Error('Failed to read the media file');
+    media.push({ type: m.type === 'video' ? 'video' : 'image', bytes: new Uint8Array(await data.arrayBuffer()) });
+  }
+  const text = textFor(post, 'linkedin');
+  if (!text && media.length === 0) throw new Error('LinkedIn posts need text, an image or a video');
+  return publishLinkedInPost(account.access_token, author, text, media, metadataFor(post, 'linkedin').title);
 }
 
 async function signedMediaUrl(supabaseAdmin: any, storagePath: string): Promise<string> {

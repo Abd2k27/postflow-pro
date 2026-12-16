@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { PlatformIcons, PLATFORM_TILE } from '@/components/PlatformIcon';
 import { Platform, PLATFORM_CONFIG, SocialAccount } from '@/types/post';
-import { CheckCircle2, Info, Link2, Plus, Unlink } from 'lucide-react';
+import { Building2, CheckCircle2, Info, Link2, Plus, Unlink } from 'lucide-react';
 import { handle } from '@/lib/channels';
 import { cn } from '@/lib/utils';
 
@@ -23,6 +23,11 @@ const REQUIREMENTS: Partial<Record<Platform, { text: string; linkLabel: string; 
     linkLabel: '',
     href: '',
   },
+  linkedin: {
+    text: 'Publish text, images and videos to your LinkedIn profile, and to the company Pages you manage.',
+    linkLabel: '',
+    href: '',
+  },
 };
 
 // The platform connects the account signed in on this browser: how to add a different one.
@@ -30,6 +35,7 @@ const ANOTHER_ACCOUNT_HINT: Partial<Record<Platform, string>> = {
   tiktok: 'To add another TikTok account, first sign out of TikTok on tiktok.com (or switch account there): TikTok connects the account signed in on this browser.',
   facebook: 'Each Page you select in Facebook becomes its own channel. To add Pages later, click Add an account and select them.',
   instagram: 'Each Instagram account linked to the Pages you select becomes its own channel. To add accounts later, click Add an account and select their Pages.',
+  linkedin: 'To add another LinkedIn profile, first sign out of LinkedIn on linkedin.com: LinkedIn connects the account signed in on this browser.',
 };
 
 interface ConnectionModeSelectorProps {
@@ -43,6 +49,8 @@ interface ConnectionModeSelectorProps {
   /** False when the plan's account limit is reached. */
   canAdd?: boolean;
   limitReason?: string;
+  /** A second way to connect (LinkedIn: company Pages). */
+  secondary?: { label: string; onClick: () => void };
 }
 
 export function ConnectionModeSelector({
@@ -53,6 +61,7 @@ export function ConnectionModeSelector({
   canManage = true,
   canAdd = true,
   limitReason,
+  secondary,
 }: ConnectionModeSelectorProps) {
   const { t } = useTranslation();
   const Icon = PlatformIcons[platform];
@@ -124,6 +133,19 @@ export function ConnectionModeSelector({
             </li>
           ))}
         </ul>
+      )}
+
+      {canManage && secondary && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-fit gap-1.5"
+          disabled={!canAdd}
+          title={!canAdd ? limitReason : undefined}
+          onClick={secondary.onClick}
+        >
+          <Building2 className="h-3.5 w-3.5" /> {secondary.label}
+        </Button>
       )}
 
       {isConnected && canManage && hint && (

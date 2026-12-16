@@ -73,6 +73,7 @@ export default {
           facebook: "hsl(var(--platform-facebook))",
           tiktok: "hsl(var(--platform-tiktok))",
           youtube: "hsl(var(--platform-youtube))",
+          linkedin: "hsl(var(--platform-linkedin))",
         },
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",

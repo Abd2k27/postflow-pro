@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { DashboardLayout } from '@/components/DashboardLayout';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -35,9 +36,9 @@ export default function ConnectedAccounts() {
     count: limit,
   });
 
-  const handleConnect = async (platform: Platform) => {
+  const handleConnect = async (platform: Platform, kind?: 'pages') => {
     try {
-      const { data, error } = await supabase.functions.invoke(`connect-${platform}`, { body: { workspace_id: wsId } });
+      const { data, error } = await supabase.functions.invoke(`connect-${platform}`, { body: { workspace_id: wsId, kind } });
       if (error) throw error;
       if (data?.url) {
         window.location.href = data.url;
@@ -47,6 +48,19 @@ export default function ConnectedAccounts() {
       return;
     }
   };
+
+  // LinkedIn shows up once its app is configured on the server; until then it is "coming soon".
+  const { data: linkedin } = useQuery({
+    queryKey: ['linkedin-options'],
+    queryFn: async () => {
+      const { data } = await supabase.functions.invoke('connect-linkedin', { body: { info: true } });
+      return (data ?? {}) as { profile?: boolean; pages?: boolean };
+    },
+    staleTime: 1000 * 60 * 10,
+  });
+  const linkedinLive = Boolean(linkedin?.profile) || connected.some((a) => a.platform === 'linkedin');
+  const livePlatforms = LIVE_PLATFORMS.filter((p) => p !== 'linkedin' || linkedinLive);
+  const upcomingPlatforms = [...UPCOMING_PLATFORMS, ...(linkedinLive ? [] : (['linkedin'] as Platform[]))];
 
   const handleDisconnect = async (account: SocialAccount) => {
     const label = handle(account.username) || PLATFORM_CONFIG[account.platform].label;
@@ -89,8 +103,8 @@ export default function ConnectedAccounts() {
 
         <div className="grid gap-4 xl:grid-cols-2">
           {isLoading
-            ? LIVE_PLATFORMS.map((p) => <Skeleton key={p} className="h-40 w-full rounded-xl" />)
-            : LIVE_PLATFORMS.map((platform) => (
+            ? livePlatforms.map((p) => <Skeleton key={p} className="h-40 w-full rounded-xl" />)
+            : livePlatforms.map((platform) => (
                 <ConnectionModeSelector
                   key={platform}
                   platform={platform}
@@ -100,6 +114,11 @@ export default function ConnectedAccounts() {
                   canManage={can.manageChannels}
                   canAdd={canAdd}
                   limitReason={limitReason}
+                  secondary={
+                    platform === 'linkedin' && linkedin?.pages
+                      ? { label: t('Add a company Page'), onClick: () => handleConnect('linkedin', 'pages') }
+                      : undefined
+                  }
                 />
               ))}
         </div>
@@ -107,7 +126,7 @@ export default function ConnectedAccounts() {
         <div>
           <h2 className="text-sm font-medium text-muted-foreground">{t('Coming soon')}</h2>
           <div className="mt-3 flex flex-wrap gap-3">
-            {UPCOMING_PLATFORMS.map((platform) => {
+            {upcomingPlatforms.map((platform) => {
               const Icon = PlatformIcons[platform];
               return (
                 <div

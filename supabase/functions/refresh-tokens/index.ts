@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { linkedinTokens } from '../_shared/linkedin.ts';
 
 // This function should be invoked by a cron job every 6 hours
 serve(async (req) => {
@@ -101,6 +102,14 @@ serve(async (req) => {
             if (data.error) throw new Error(data.error_description || data.error);
             newAccessToken = data.access_token;
             newRefreshToken = account.refresh_token; // Google doesn't rotate refresh tokens
+            expiresIn = data.expires_in;
+
+          } else if (account.platform === 'linkedin') {
+            // Only apps LinkedIn allows get refresh tokens; others reconnect after 60 days.
+            const app = account.platform_settings?.app === 'pages' ? 'pages' : 'profile';
+            const data = await linkedinTokens(app, { grant_type: 'refresh_token', refresh_token: account.refresh_token });
+            newAccessToken = data.access_token;
+            newRefreshToken = data.refresh_token ?? account.refresh_token;
             expiresIn = data.expires_in;
 
           } else {

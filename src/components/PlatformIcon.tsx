@@ -29,5 +29,5 @@ export const PLATFORM_TILE: Record<Platform, string> = {
 };
 
 /** Platforms that are live and approved; others are shown as "coming soon". */
-export const LIVE_PLATFORMS: Platform[] = ['facebook', 'instagram', 'tiktok'];
+export const LIVE_PLATFORMS: Platform[] = ['facebook', 'instagram', 'tiktok', 'linkedin'];
 export const UPCOMING_PLATFORMS: Platform[] = ['twitter', 'youtube'];
