@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { useMemo, useState } from 'react';
-import { format } from '@/lib/dates';
+import { toast } from 'sonner';
+import { format, formatDistanceToNow } from '@/lib/dates';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AtSign, Columns2, Heart, List, Lock, MessageCircle, MessagesSquare, Send } from 'lucide-react';
+import { AlertCircle, AtSign, Columns2, CornerDownRight, Heart, List, Lock, MessageCircle, MessagesSquare, RefreshCw, Send } from 'lucide-react';
 import { DashboardLayout } from '@/components/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -11,9 +12,11 @@ import { PlatformIcons, PLATFORM_TILE } from '@/components/PlatformIcon';
 import { usePosts } from '@/hooks/usePosts';
 import { useAccounts } from '@/hooks/useAccounts';
 import { usePreferences } from '@/hooks/useWorkspace';
+import { useComments, useReplyToComment, type Comment, type CommentsResult } from '@/hooks/useComments';
+import { useCurrentWorkspace } from '@/contexts/WorkspaceContext';
 import { postDate } from '@/lib/postDate';
 import { cn } from '@/lib/utils';
-import { PLATFORM_CONFIG, type Platform, type Post } from '@/types/post';
+import { PLATFORM_CONFIG, type Platform, type PlatformPost, type Post } from '@/types/post';
 
 /** Channels whose comments we can expose today. TikTok comments need the separate TikTok API for Business (Business accounts only). */
 const COMMUNITY_PLATFORMS: Platform[] = ['facebook', 'instagram'];
@@ -68,26 +71,270 @@ function Illustration() {
   );
 }
 
-function CommentsLocked({ post }: { post?: Post }) {
+/** The published Facebook / Instagram channel posts of a post (the ones that can have comments). */
+const commentable = (post: Post, channel: Platform | 'all') =>
+  post.platformPosts.filter(
+    (pp): pp is PlatformPost & { id: string } =>
+      !!pp.id && pp.status === 'published' && COMMUNITY_PLATFORMS.includes(pp.platform) && (channel === 'all' || pp.platform === channel)
+  );
+
+function Avatar({ comment }: { comment: Comment }) {
+  return comment.avatar ? (
+    <img src={comment.avatar} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
+  ) : (
+    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-pastel-lilac text-xs font-semibold uppercase">
+      {comment.author.slice(0, 1) || '?'}
+    </span>
+  );
+}
+
+function ReplyBox({ platformPostId, comment, onDone }: { platformPostId: string; comment: Comment; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [text, setText] = useState('');
+  const send = useReplyToComment();
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!text.trim()) return;
+    send.mutate(
+      { platformPostId, commentId: comment.id, message: text.trim() },
+      {
+        onSuccess: () => {
+          toast.success(t('Reply sent'));
+          setText('');
+          onDone();
+        },
+        onError: (err) => toast.error(err instanceof Error ? err.message : t('Could not send the reply')),
+      }
+    );
+  };
+  return (
+    <form onSubmit={submit} className="mt-2 flex items-center gap-2">
+      <input
+        autoFocus
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        maxLength={2000}
+        placeholder={t('Reply to {{name}}…', { name: comment.author || t('this comment') })}
+        className="h-9 flex-1 rounded-full border border-input bg-background px-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      />
+      <Button type="submit" size="icon" className="h-9 w-9" disabled={!text.trim() || send.isPending} aria-label={t('Send reply')}>
+        <Send className="h-4 w-4" />
+      </Button>
+    </form>
+  );
+}
+
+function CommentCard({
+  comment,
+  platform,
+  platformPostId,
+  canReply,
+  replyingTo,
+  setReplyingTo,
+  context,
+}: {
+  comment: Comment;
+  platform: Platform;
+  platformPostId: string;
+  canReply: boolean;
+  replyingTo: string | null;
+  setReplyingTo: (id: string | null) => void;
+  /** Shown above the comment in the list view: the post it was left on */
+  context?: string;
+}) {
+  const { t } = useTranslation();
+  const Icon = PlatformIcons[platform];
+  const replying = replyingTo === comment.id;
+  return (
+    <div className="rounded-2xl border border-border/70 bg-card p-3.5">
+      {context && <p className="mb-2 line-clamp-1 text-[11px] text-muted-foreground">{t('On')} « {context} »</p>}
+      <div className="flex gap-3">
+        <Avatar comment={comment} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="text-sm font-semibold">{comment.author || t('Someone')}</span>
+            <span className={cn('flex h-4 w-4 items-center justify-center rounded-full', PLATFORM_TILE[platform])}>
+              <Icon className="h-2 w-2" />
+            </span>
+            <span className="text-[11px] text-muted-foreground">{formatDistanceToNow(new Date(comment.created_at), { addSuffix: true })}</span>
+          </div>
+          <p className="mt-0.5 whitespace-pre-wrap break-words text-sm">{comment.text}</p>
+          <div className="mt-1.5 flex items-center gap-3 text-xs text-muted-foreground">
+            {!!comment.likes && (
+              <span className="flex items-center gap-1">
+                <Heart className="h-3 w-3" /> {comment.likes}
+              </span>
+            )}
+            {canReply && (
+              <button onClick={() => setReplyingTo(replying ? null : comment.id)} className="font-semibold hover:text-foreground">
+                {replying ? t('Cancel') : t('Reply')}
+              </button>
+            )}
+          </div>
+
+          {comment.replies.length > 0 && (
+            <div className="mt-2.5 space-y-2.5 border-l-2 border-border pl-3">
+              {comment.replies.map((r) => (
+                <div key={r.id} className="flex gap-2.5">
+                  <CornerDownRight className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2">
+                      <span className="text-xs font-semibold">{r.author || t('Someone')}</span>
+                      {r.own && <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold text-accent-foreground">{t('You')}</span>}
+                      <span className="text-[11px] text-muted-foreground">{formatDistanceToNow(new Date(r.created_at), { addSuffix: true })}</span>
+                    </div>
+                    <p className="whitespace-pre-wrap break-words text-sm">{r.text}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {replying && <ReplyBox platformPostId={platformPostId} comment={comment} onDone={() => setReplyingTo(null)} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Why the comments of some channels could not be read. */
+function CommentErrors({ errors }: { errors: { platform: Platform; error: string }[] }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  if (errors.length === 0) return null;
+  const reconnect = errors.filter((e) => e.error !== 'failed');
+  return (
+    <div className="flex items-start gap-2.5 rounded-2xl bg-pastel-sun/50 px-4 py-3 text-xs leading-relaxed">
+      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+      <div className="flex-1">
+        {reconnect.length > 0 ? (
+          <>
+            {t('PostFlow Pro needs your permission to read and answer comments on {{channels}}. Reconnect the channel and accept the comment permissions.', {
+              channels: [...new Set(reconnect.map((e) => PLATFORM_CONFIG[e.platform].label))].join(', '),
+            })}{' '}
+            <button onClick={() => navigate('/accounts')} className="font-semibold underline underline-offset-2">
+              {t('Go to Channels')}
+            </button>
+          </>
+        ) : (
+          t('Some comments could not be loaded. Try again in a moment.')
+        )}
+      </div>
+    </div>
+  );
+}
+
+function collectErrors(posts: Post[], data: CommentsResult | undefined, channel: Platform | 'all') {
+  const out: { platform: Platform; error: string }[] = [];
+  for (const p of posts)
+    for (const pp of commentable(p, channel)) {
+      const e = data?.[pp.id]?.error;
+      if (e && !out.some((o) => o.platform === pp.platform && o.error === e)) out.push({ platform: pp.platform, error: e });
+    }
+  return out;
+}
+
+function NoComments({ text }: { text: string }) {
   const { t } = useTranslation();
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-5 p-8 text-center">
+    <div className="flex flex-col items-center gap-4 py-12 text-center">
       <Illustration />
       <div>
-        <h2 className="text-balance text-lg font-semibold">{t('Reply to all your comments in one place ✨')}</h2>
-        <p className="mx-auto mt-1.5 max-w-md text-sm text-muted-foreground">
-          {post
-            ? t('Comments on this post will show up here, and you will be able to reply without leaving PostFlow Pro.')
-            : t('Stop juggling apps. Every comment on your Facebook and Instagram posts, in a single, calm inbox.')}
+        <h2 className="text-base font-semibold">{t('No comments yet')}</h2>
+        <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">{text}</p>
+      </div>
+    </div>
+  );
+}
+
+/** Comments of one post, on each of its Facebook / Instagram channels. */
+function PostComments({ post, channel, canReply }: { post: Post; channel: Platform | 'all'; canReply: boolean }) {
+  const { t } = useTranslation();
+  const channels = commentable(post, channel);
+  const { data, isLoading, isFetching, refetch, error } = useComments(channels.map((pp) => pp.id));
+  const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const threads = channels.flatMap((pp) => (data?.[pp.id]?.comments ?? []).map((c) => ({ c, pp })));
+  threads.sort((a, b) => new Date(b.c.created_at).getTime() - new Date(a.c.created_at).getTime());
+
+  return (
+    <div className="space-y-3 p-4">
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-semibold text-muted-foreground">
+          {t('Comments')} · {threads.length}
         </p>
+        <Button variant="ghost" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => refetch()} disabled={isFetching}>
+          <RefreshCw className={cn('h-3.5 w-3.5', isFetching && 'animate-spin')} /> {t('Refresh')}
+        </Button>
       </div>
-      <div className="flex max-w-md items-start gap-2.5 rounded-2xl bg-pastel-sun/50 px-4 py-3 text-left text-xs leading-relaxed">
-        <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        <span>
-          {t('Comment access is coming soon: we are requesting the comment permissions from Meta. Until then, reply from the Facebook or Instagram app.')}
-        </span>
+      {error && <CommentErrors errors={[{ platform: channels[0]?.platform ?? 'facebook', error: 'failed' }]} />}
+      <CommentErrors errors={collectErrors([post], data, channel)} />
+      {isLoading ? (
+        <div className="space-y-3">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-20 w-full rounded-2xl" />
+          ))}
+        </div>
+      ) : threads.length === 0 ? (
+        !error && <NoComments text={t('When people comment on this post, their comments will show up here and you can reply without leaving PostFlow Pro.')} />
+      ) : (
+        threads.map(({ c, pp }) => (
+          <CommentCard
+            key={c.id}
+            comment={c}
+            platform={pp.platform}
+            platformPostId={pp.id}
+            canReply={canReply}
+            replyingTo={replyingTo}
+            setReplyingTo={setReplyingTo}
+          />
+        ))
+      )}
+    </div>
+  );
+}
+
+/** Latest comments across the most recent posts. */
+function AllComments({ posts, channel, canReply }: { posts: Post[]; channel: Platform | 'all'; canReply: boolean }) {
+  const { t } = useTranslation();
+  // The 20 most recent channel posts
+  const channels = posts.flatMap((p) => commentable(p, channel).map((pp) => ({ pp, post: p }))).slice(0, 20);
+  const { data, isLoading, isFetching, refetch, error } = useComments(channels.map((c) => c.pp.id));
+  const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const threads = channels.flatMap(({ pp, post }) => (data?.[pp.id]?.comments ?? []).map((c) => ({ c, pp, post })));
+  threads.sort((a, b) => new Date(b.c.created_at).getTime() - new Date(a.c.created_at).getTime());
+
+  return (
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto max-w-3xl space-y-3 p-4">
+        <div className="flex items-center justify-between">
+          <p className="text-xs font-semibold text-muted-foreground">
+            {t('Latest comments')} · {threads.length}
+          </p>
+          <Button variant="ghost" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => refetch()} disabled={isFetching}>
+            <RefreshCw className={cn('h-3.5 w-3.5', isFetching && 'animate-spin')} /> {t('Refresh')}
+          </Button>
+        </div>
+        {error && <CommentErrors errors={[{ platform: 'facebook', error: 'failed' }]} />}
+        <CommentErrors errors={collectErrors(posts, data, channel)} />
+        {isLoading ? (
+          [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full rounded-2xl" />)
+        ) : threads.length === 0 ? (
+          !error && <NoComments text={t('Comments on your Facebook and Instagram posts will show up here, in a single inbox.')} />
+        ) : (
+          threads.map(({ c, pp, post }) => (
+            <CommentCard
+              key={c.id}
+              comment={c}
+              platform={pp.platform}
+              platformPostId={pp.id}
+              canReply={canReply}
+              replyingTo={replyingTo}
+              setReplyingTo={setReplyingTo}
+              context={post.caption || t('Untitled post')}
+            />
+          ))
+        )}
       </div>
-      <SupportedChannels />
     </div>
   );
 }
@@ -137,6 +384,7 @@ export default function Community() {
 
   const { data: posts, isLoading } = usePosts();
   const { data: accounts } = useAccounts();
+  const { can } = useCurrentWorkspace();
   const connected = (accounts ?? []).filter((a) => a.connected && COMMUNITY_PLATFORMS.includes(a.platform));
 
   const setParam = (key: string, value: string) => {
@@ -251,8 +499,10 @@ export default function Community() {
               <Button onClick={() => navigate('/accounts')}>{t('Connect a channel')}</Button>
               <SupportedChannels />
             </div>
-          ) : view === 'list' || sent.length === 0 ? (
-            <CommentsLocked />
+          ) : sent.length === 0 ? (
+            <NoComments text={t('Publish a post on Facebook or Instagram: its comments will show up here.')} />
+          ) : view === 'list' ? (
+            <AllComments posts={sent} channel={channel} canReply={can.publish} />
           ) : (
             <div className="grid h-full md:grid-cols-[300px_minmax(0,1fr)]">
               <aside className="min-h-0 overflow-y-auto border-r border-border/80 p-2">
@@ -276,17 +526,7 @@ export default function Community() {
                   </div>
                 )}
                 <div className="min-h-0 flex-1 overflow-y-auto">
-                  <CommentsLocked post={active} />
-                </div>
-                <div className="flex items-center gap-2 border-t border-border/80 p-3">
-                  <input
-                    disabled
-                    placeholder={t('Replying will be available once comment access is approved')}
-                    className="h-10 flex-1 rounded-full border border-input bg-muted/50 px-4 text-sm"
-                  />
-                  <Button size="icon" disabled aria-label={t('Send reply')}>
-                    <Send className="h-4 w-4" />
-                  </Button>
+                  {active && <PostComments key={active.id} post={active} channel={channel} canReply={can.publish} />}
                 </div>
               </section>
             </div>
