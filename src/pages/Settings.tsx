@@ -75,7 +75,8 @@ import { BioSection, HashtagsSection, LinksSection } from '@/pages/settings/Cont
 import { cn } from '@/lib/utils';
 import { LANGUAGES, setLanguage, type Language } from '@/i18n';
 import { PLATFORM_CONFIG } from '@/types/post';
-import { AccentPicker, ThemeModePicker } from '@/components/ThemePicker';
+import { AccentPicker, BackgroundPicker, ThemeModePicker } from '@/components/ThemePicker';
+import { useApplyAppTheme } from '@/hooks/useAppTheme';
 
 const SECTIONS = [
   {
@@ -358,7 +359,10 @@ function PreferencesSection() {
       <Row stacked title="Appearance" description="Light, dark, or follow your device's setting.">
         <ThemeModePicker />
       </Row>
-      <Row title="Accent color" description="The color of buttons, links and highlights.">
+      <Row title="Background" description="A neutral background, a color of your choice, or a gradient." stacked>
+        <BackgroundPicker />
+      </Row>
+      <Row title="Accent color" description="The color of buttons, links and highlights. Pick the last swatch for any color." stacked>
         <AccentPicker />
       </Row>
       <Row title="Language" description="The language of the PostFlow Pro interface.">
@@ -970,10 +974,11 @@ export default function SettingsPage() {
     setMobileOpen(false);
   };
   const current = ALL_ITEMS.find((i) => i.id === section)!;
+  useApplyAppTheme();
 
   return (
-    <div className="flex min-h-screen bg-background">
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 overflow-y-auto border-r border-border/80 p-4 md:block">
+    <div className="app-shell flex min-h-screen bg-background">
+      <aside className="app-aside sticky top-0 hidden h-screen w-60 shrink-0 overflow-y-auto border-r border-border/80 p-4 md:block">
         <SettingsNav section={section} onPick={pick} />
       </aside>
       <main className="min-w-0 flex-1">

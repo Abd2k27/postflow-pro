@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWorkspaceId } from '@/contexts/WorkspaceContext';
 import i18n from '@/i18n';
-import type { AccentId, ThemeMode } from '@/lib/theme';
+import type { AccentId, Background, ThemeMode } from '@/lib/theme';
 
 /* ---------------- Tags ---------------- */
 
@@ -126,6 +126,7 @@ export interface Preferences {
   language?: 'en' | 'fr';
   theme?: ThemeMode;
   accent?: AccentId;
+  background?: Background;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {

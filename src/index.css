@@ -131,6 +131,22 @@
   .shadow-soft {
     box-shadow: 0 1px 2px hsl(160 12% 11% / 0.04), 0 4px 16px -4px hsl(160 12% 11% / 0.06);
   }
+  /* Gradient background (Settings → Preferences): the page shows it, the sidebar and header float over it */
+  .has-gradient .app-shell {
+    background-image: var(--app-gradient);
+    background-attachment: fixed;
+  }
+  .has-gradient .app-shell [data-sidebar='sidebar']:not([data-mobile]) {
+    background: hsl(var(--sidebar-background) / 0.55);
+    backdrop-filter: blur(16px);
+  }
+  .has-gradient .app-aside {
+    background: hsl(var(--sidebar-background) / 0.55);
+    backdrop-filter: blur(16px);
+  }
+  .has-gradient .app-header {
+    background: hsl(var(--background) / 0.35);
+  }
   .dark .shadow-soft {
     box-shadow: 0 1px 2px hsl(0 0% 0% / 0.3), 0 4px 16px -4px hsl(0 0% 0% / 0.4);
   }
