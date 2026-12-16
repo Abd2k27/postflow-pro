@@ -15,7 +15,7 @@ const corsHeaders = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
-const SUPPORTED = ['facebook', 'instagram'];
+const SUPPORTED = ['facebook', 'instagram', 'tiktok'];
 const WINDOW_DAYS = 90;
 
 interface Metrics {
@@ -112,6 +112,34 @@ async function instagramMetrics(mediaId: string, token: string): Promise<Metrics
   return { likes: m.like_count ?? 0, comments: m.comments_count ?? 0, url: m.permalink, ...defined(await instagramReach(mediaId, token)) };
 }
 
+/**
+ * TikTok (video.list scope): views, likes, comments and shares of a published video. Only public
+ * videos have a post id (private ones keep their publish id, "v_pub_…"); without the scope TikTok
+ * answers scope_not_authorized and the post is skipped.
+ */
+async function tiktokMetrics(videoId: string, token: string): Promise<Metrics | null> {
+  if (!/^\d+$/.test(videoId)) return null;
+  const res = await fetch(
+    'https://open.tiktokapis.com/v2/video/query/?fields=id,view_count,like_count,comment_count,share_count,share_url',
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filters: { video_ids: [videoId] } }),
+    }
+  );
+  const body = await res.json();
+  const v = body.data?.videos?.[0];
+  if (body.error?.code && body.error.code !== 'ok') return null;
+  if (!v) return null;
+  return {
+    likes: v.like_count ?? 0,
+    comments: v.comment_count ?? 0,
+    shares: v.share_count ?? 0,
+    views: v.view_count ?? 0,
+    url: v.share_url,
+  };
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   try {
@@ -183,6 +211,8 @@ serve(async (req) => {
           if (r.platform === 'facebook') {
             if (!pagesByAccount.has(account.id)) pagesByAccount.set(account.id, await pagesFor(account).catch(() => []));
             metrics = await facebookMetrics(r.platform_post_id, r.metadata?.page_id, pagesByAccount.get(account.id)!);
+          } else if (r.platform === 'tiktok') {
+            metrics = await tiktokMetrics(r.platform_post_id, token);
           } else {
             metrics = await instagramMetrics(r.platform_post_id, token);
           }

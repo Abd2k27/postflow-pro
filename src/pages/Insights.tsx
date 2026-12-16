@@ -296,7 +296,7 @@ export default function Insights() {
                             <p className="text-sm font-semibold">{PLATFORM_CONFIG[c.platform].label}</p>
                             <p className="text-xs text-muted-foreground">{t('{{count}} posts', { count: c.posts })}</p>
                           </div>
-                          <MetricsLine metrics={{ likes: c.likes, comments: c.comments, shares: c.platform === 'facebook' ? c.shares : undefined, views: c.views }} />
+                          <MetricsLine metrics={{ likes: c.likes, comments: c.comments, shares: c.platform === 'instagram' ? undefined : c.shares, views: c.views }} />
                         </div>
                       );
                     })}
