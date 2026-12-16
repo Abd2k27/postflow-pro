@@ -36,6 +36,10 @@ export interface PostMetrics {
   likes: number;
   comments: number;
   shares?: number;
+  /** Unique accounts that saw the post (Facebook, Instagram) */
+  reach?: number;
+  /** Times the post was displayed or played */
+  views?: number;
   url?: string;
 }
 

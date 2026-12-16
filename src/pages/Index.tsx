@@ -193,7 +193,7 @@ export default function Dashboard() {
               </span>
             </button>
             {!collapsed && (
-              <div className="grid gap-4 border-t border-border/80 p-5 md:grid-cols-[minmax(0,240px)_1fr]">
+              <div className="grid gap-4 border-t border-border/80 p-5 lg:grid-cols-[minmax(0,240px)_1fr]">
                 <ol className="space-y-1">
                   {steps.map((s) => (
                     <li key={s.id}>
@@ -218,7 +218,7 @@ export default function Dashboard() {
                     </li>
                   ))}
                 </ol>
-                <div className="flex flex-col justify-between gap-6 rounded-2xl bg-pastel-sky/50 p-6 sm:flex-row sm:items-center">
+                <div className="flex flex-col justify-between gap-6 rounded-2xl bg-pastel-sky/50 p-6 xl:flex-row xl:items-center">
                   <div className="max-w-md">
                     <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-card shadow-soft">
                       <active.icon className="h-5 w-5" />
@@ -242,7 +242,7 @@ export default function Dashboard() {
         )}
 
         {/* Scorecard */}
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 lg:grid-cols-3">
           {cards.map((c) => (
             <div key={c.label} className={cn('flex items-center gap-4 rounded-2xl p-5', c.bg)}>
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card/80">

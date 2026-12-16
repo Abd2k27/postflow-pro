@@ -39,7 +39,8 @@ serve(async (req) => {
     const params = new URLSearchParams({
       client_id: appId,
       redirect_uri: redirectUri,
-      scope: 'pages_manage_posts,pages_read_engagement,pages_show_list,instagram_basic,instagram_content_publish',
+      // Comments (read, reply) and insights (reach, views) need the last 5 permissions
+      scope: 'pages_manage_posts,pages_read_engagement,pages_show_list,instagram_basic,instagram_content_publish,pages_read_user_content,pages_manage_engagement,instagram_manage_comments,read_insights,instagram_manage_insights',
       response_type: 'code',
       state,
     });

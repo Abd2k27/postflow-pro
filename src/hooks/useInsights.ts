@@ -4,8 +4,8 @@ import { useWorkspaceId } from '@/contexts/WorkspaceContext';
 import i18n from '@/i18n';
 import type { Platform, Post, PostMetrics } from '@/types/post';
 
-/** Channels whose likes / comments we can read today. */
-export const INSIGHT_PLATFORMS: Platform[] = ['facebook', 'instagram'];
+/** Channels whose likes / comments we can read (TikTok: once its video.list permission is granted). */
+export const INSIGHT_PLATFORMS: Platform[] = ['facebook', 'instagram', 'tiktok'];
 
 export const interactions = (m?: PostMetrics | null) => (m ? m.likes + m.comments + (m.shares ?? 0) : 0);
 
@@ -13,11 +13,17 @@ export const interactions = (m?: PostMetrics | null) => (m ? m.likes + m.comment
 export function postMetrics(post: Post): PostMetrics | null {
   const all = post.platformPosts.map((pp) => pp.metrics).filter((m): m is PostMetrics => !!m);
   if (!all.length) return null;
-  return all.reduce((a, m) => ({ likes: a.likes + m.likes, comments: a.comments + m.comments, shares: (a.shares ?? 0) + (m.shares ?? 0) }), {
-    likes: 0,
-    comments: 0,
-    shares: 0,
-  });
+  // Reach / views only when at least one channel gave them
+  const sum = (k: 'reach' | 'views') => (all.some((m) => m[k] !== undefined) ? all.reduce((a, m) => a + (m[k] ?? 0), 0) : undefined);
+  return {
+    ...all.reduce((a, m) => ({ likes: a.likes + m.likes, comments: a.comments + m.comments, shares: (a.shares ?? 0) + (m.shares ?? 0) }), {
+      likes: 0,
+      comments: 0,
+      shares: 0,
+    }),
+    reach: sum('reach'),
+    views: sum('views'),
+  };
 }
 
 /** Ask the server to fetch fresh numbers for the current workspace. */
