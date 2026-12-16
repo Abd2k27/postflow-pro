@@ -275,6 +275,7 @@ serve(async (req) => {
       });
       const channelData = await channelRes.json();
       const channel = channelData.items?.[0];
+      if (!channel) throw new Error('No YouTube channel on this Google account. Create one on youtube.com, then connect again.');
       username = channel?.snippet?.title ?? '';
       platformUserId = channel?.id ?? '';
       avatarUrl = channel?.snippet?.thumbnails?.default?.url ?? '';

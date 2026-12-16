@@ -49,7 +49,7 @@ export default function ConnectedAccounts() {
     }
   };
 
-  // LinkedIn shows up once its app is configured on the server; until then it is "coming soon".
+  // LinkedIn and YouTube show up once their app is configured on the server; until then "coming soon".
   const { data: linkedin } = useQuery({
     queryKey: ['linkedin-options'],
     queryFn: async () => {
@@ -58,9 +58,18 @@ export default function ConnectedAccounts() {
     },
     staleTime: 1000 * 60 * 10,
   });
-  const linkedinLive = Boolean(linkedin?.profile) || connected.some((a) => a.platform === 'linkedin');
-  const livePlatforms = LIVE_PLATFORMS.filter((p) => p !== 'linkedin' || linkedinLive);
-  const upcomingPlatforms = [...UPCOMING_PLATFORMS, ...(linkedinLive ? [] : (['linkedin'] as Platform[]))];
+  const { data: youtube } = useQuery({
+    queryKey: ['youtube-options'],
+    queryFn: async () => {
+      const { data } = await supabase.functions.invoke('connect-youtube', { body: { info: true } });
+      return (data ?? {}) as { enabled?: boolean };
+    },
+    staleTime: 1000 * 60 * 10,
+  });
+  const configured: Partial<Record<Platform, boolean>> = { linkedin: linkedin?.profile, youtube: youtube?.enabled };
+  const isLive = (p: Platform) => !(p in configured) || Boolean(configured[p]) || connected.some((a) => a.platform === p);
+  const livePlatforms = LIVE_PLATFORMS.filter(isLive);
+  const upcomingPlatforms = [...UPCOMING_PLATFORMS, ...LIVE_PLATFORMS.filter((p) => !isLive(p))];
 
   const handleDisconnect = async (account: SocialAccount) => {
     const label = handle(account.username) || PLATFORM_CONFIG[account.platform].label;

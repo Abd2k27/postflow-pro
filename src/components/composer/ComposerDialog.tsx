@@ -67,6 +67,7 @@ const CHAR_LIMITS: Partial<Record<Platform, number>> = {
   facebook: 63206,
   twitter: 280,
   linkedin: 3000,
+  youtube: 5000,
 };
 
 /** Either a freshly picked file or an asset already in the library. */
@@ -278,6 +279,10 @@ export function ComposerDialog({
       if (d && !d.brand_organic && !d.brand_content) return t('{{channel}}: select at least one branded content option', { channel: name });
       const max = info?.data?.max_video_post_duration_sec || 600;
       if (media.kind === 'file' && media.duration && media.duration > max) return t('TikTok videos cannot exceed {{count}} minutes', { count: Math.floor(max / 60) });
+    }
+    for (const a of selectedAccounts.filter((x) => x.platform === 'youtube')) {
+      if (media?.type !== 'video') return t('YouTube only supports videos. Add a video or unselect YouTube.');
+      if (!metaOf<YouTubeMetadata>(a.id)?.title?.trim()) return t('{{channel}}: please enter a video title', { channel: channelLabel(a) });
     }
     for (const a of selectedAccounts.filter((x) => x.platform === 'facebook')) {
       if (!metaOf<MetaMetadata>(a.id)?.page_id) return t('Please select the Facebook Page to publish to');
@@ -696,7 +701,7 @@ export function ComposerDialog({
                 if (a.platform === 'youtube' && media?.type === 'video')
                   return (
                     <ForAccount key={a.id} id={a.id} setMeta={setMeta}>
-                      {(onChange) => <YouTubeSettings defaultTitle={caption} onChange={onChange} />}
+                      {(onChange) => <YouTubeSettings accountId={a.id} defaultTitle={caption} onChange={onChange} />}
                     </ForAccount>
                   );
                 if (a.platform === 'twitter')

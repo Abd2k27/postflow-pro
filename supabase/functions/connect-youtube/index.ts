@@ -22,6 +22,12 @@ serve(async (req) => {
     if (authError || !user) throw new Error('Unauthorized');
 
     const body = await req.json().catch(() => ({}));
+    // { info: true }: is YouTube configured on the server?
+    if (body.info) {
+      return new Response(JSON.stringify({ enabled: Boolean(Deno.env.get('GOOGLE_CLIENT_ID') && Deno.env.get('GOOGLE_CLIENT_SECRET')) }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
     const { redirect_path } = body;
     // Channels belong to a workspace: connect them for the workspace the caller is working in.
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
