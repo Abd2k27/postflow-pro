@@ -70,7 +70,7 @@ export function MetaSettings({ platform, onChange }: MetaSettingsProps) {
   }, [selected, isFacebook, onChange, format]);
 
   const Icon = isFacebook ? Facebook : Instagram;
-  const color = isFacebook ? 'text-blue-600' : 'text-pink-600';
+  const color = isFacebook ? 'text-blue-600 dark:text-blue-400' : 'text-pink-600 dark:text-pink-400';
   const borderColor = isFacebook ? 'border-blue-500/20' : 'border-pink-500/20';
   const bgColor = isFacebook ? 'bg-blue-500/5' : 'bg-pink-500/5';
 

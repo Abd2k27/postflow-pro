@@ -207,7 +207,7 @@ export default function Onboarding() {
                 const Icon = PlatformIcons[platform];
                 const isConnected = accounts?.some((a) => a.platform === platform);
                 return (
-                  <Card key={platform} className={isConnected ? 'border-green-200 bg-green-50/50' : ''}>
+                  <Card key={platform} className={isConnected ? 'border-green-200 dark:border-green-500/30 bg-green-50/50 dark:bg-green-500/10' : ''}>
                     <CardContent className="flex items-center gap-4 p-4">
                       <div
                         className="flex h-10 w-10 items-center justify-center rounded-lg"
@@ -222,7 +222,7 @@ export default function Onboarding() {
                         <p className="font-medium">{PLATFORM_CONFIG[platform].label}</p>
                       </div>
                       {isConnected ? (
-                        <Check className="h-5 w-5 text-green-600" />
+                        <Check className="h-5 w-5 text-green-600 dark:text-green-400" />
                       ) : (
                         <Button variant="outline" size="sm" onClick={() => handleConnect(platform)}>
                           {t('Connect')}
@@ -249,7 +249,7 @@ export default function Onboarding() {
         {step === 'complete' && (
           <div className="space-y-8 text-center">
             <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-2xl bg-green-500/10">
-              <Rocket className="h-10 w-10 text-green-600" />
+              <Rocket className="h-10 w-10 text-green-600 dark:text-green-400" />
             </div>
 
             <div className="space-y-3">

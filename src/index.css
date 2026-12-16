@@ -98,6 +98,14 @@
     --sidebar-accent-foreground: 0 0% 95%;
     --sidebar-border: 220 15% 12%;
     --sidebar-ring: 228 96% 64%;
+
+    /* Pastels become deep tinted surfaces */
+    --pastel-lilac: 270 30% 20%;
+    --pastel-mint: 140 25% 17%;
+    --pastel-sun: 45 35% 18%;
+    --pastel-sky: 210 35% 19%;
+    --pastel-peach: 12 35% 19%;
+    --pastel-teal: 170 30% 16%;
   }
 }
 
@@ -122,6 +130,9 @@
   }
   .shadow-soft {
     box-shadow: 0 1px 2px hsl(160 12% 11% / 0.04), 0 4px 16px -4px hsl(160 12% 11% / 0.06);
+  }
+  .dark .shadow-soft {
+    box-shadow: 0 1px 2px hsl(0 0% 0% / 0.3), 0 4px 16px -4px hsl(0 0% 0% / 0.4);
   }
   .shadow-lift {
     box-shadow: 0 1px 2px hsl(240 10% 4% / 0.04), 0 24px 48px -16px hsl(228 60% 30% / 0.18);

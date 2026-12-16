@@ -91,7 +91,7 @@ export function AiCreateDialog({ open, onOpenChange, initialMode = 'ideas' }: { 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[88vh] max-w-2xl flex-col gap-4 rounded-3xl">
         <DialogTitle className="flex items-center gap-2">
-          <Sparkles className="h-5 w-5 text-violet-600" /> {t('AI Assistant')}
+          <Sparkles className="h-5 w-5 text-violet-600 dark:text-violet-400" /> {t('AI Assistant')}
         </DialogTitle>
 
         <div className="flex flex-wrap gap-1.5">

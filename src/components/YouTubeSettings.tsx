@@ -37,12 +37,12 @@ export function YouTubeSettings({ defaultTitle, onChange }: YouTubeSettingsProps
       <CardHeader className="pb-3">
         <CardTitle className="text-sm font-bold flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Youtube className="h-4 w-4 text-red-600" />
+            <Youtube className="h-4 w-4 text-red-600 dark:text-red-400" />
             <span>{t('YouTube Video Settings')}</span>
           </div>
           {ytAccount?.username && (
             <span className="text-xs font-normal text-muted-foreground">
-              {t('Channel:')} <span className="font-semibold text-red-600">{ytAccount.username}</span>
+              {t('Channel:')} <span className="font-semibold text-red-600 dark:text-red-400">{ytAccount.username}</span>
             </span>
           )}
         </CardTitle>

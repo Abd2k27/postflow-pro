@@ -8,7 +8,7 @@ const statusConfig: Record<PublishStatus, { label: string; icon: React.Component
   publishing: { label: 'Publishing', icon: Loader2, className: 'bg-warning/10 text-warning' },
   published: { label: 'Published', icon: CheckCircle2, className: 'bg-success/10 text-success' },
   failed: { label: 'Failed', icon: XCircle, className: 'bg-destructive/10 text-destructive' },
-  awaiting_confirmation: { label: 'Awaiting Confirmation', icon: UserCheck, className: 'bg-blue-500/10 text-blue-600' },
+  awaiting_confirmation: { label: 'Awaiting Confirmation', icon: UserCheck, className: 'bg-blue-500/10 text-blue-600 dark:text-blue-400' },
 };
 
 export function StatusBadge({ status }: { status: PublishStatus }) {

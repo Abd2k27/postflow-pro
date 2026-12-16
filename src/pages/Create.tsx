@@ -76,7 +76,7 @@ export default function Create() {
               size="sm"
               variant="outline"
               onClick={() => setAiOpen(true)}
-              className="border-violet-200 bg-pastel-lilac text-violet-900 hover:bg-pastel-lilac/80"
+              className="border-violet-200 dark:border-violet-500/30 bg-pastel-lilac text-violet-900 dark:text-violet-200 hover:bg-pastel-lilac/80"
             >
               <Sparkles className="h-4 w-4" /> {t('AI Assistant')}
             </Button>
