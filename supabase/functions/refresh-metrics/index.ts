@@ -1,0 +1,157 @@
+// Post insights: fetch likes / comments / shares of published posts from Facebook and Instagram.
+// - Cron (header x-cron-secret): every workspace, posts published in the last 90 days.
+// - App (user JWT + workspace_id): the caller's workspace, now (at most once every 10 minutes per post).
+// Reach / views need extra Meta permissions (read_insights, instagram_manage_insights) and TikTok
+// needs video.list: they will be added once granted.
+import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { GRAPH, listPages, type MetaPage } from '../_shared/meta.ts';
+import { resolveWorkspace } from '../_shared/workspace.ts';
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-secret',
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+
+const SUPPORTED = ['facebook', 'instagram'];
+const WINDOW_DAYS = 90;
+
+interface Metrics {
+  likes: number;
+  comments: number;
+  shares?: number;
+  url?: string;
+}
+
+async function graph(path: string, token: string): Promise<any> {
+  const sep = path.includes('?') ? '&' : '?';
+  const res = await fetch(`${GRAPH}/${path}${sep}access_token=${encodeURIComponent(token)}`);
+  return res.json();
+}
+
+async function facebookMetrics(postId: string, pageId: string | undefined, pages: MetaPage[]): Promise<Metrics | null> {
+  const page = pages.find((p) => p.id === (pageId ?? postId.split('_')[0])) ?? (pages.length === 1 ? pages[0] : undefined);
+  if (!page) return null;
+  // Feed / photo posts: "pageid_postid". Videos: a video id.
+  const post = await graph(
+    `${postId}?fields=${encodeURIComponent('reactions.summary(true).limit(0),comments.summary(true).limit(0),shares,permalink_url')}`,
+    page.access_token
+  );
+  if (!post.error) {
+    return {
+      likes: post.reactions?.summary?.total_count ?? 0,
+      comments: post.comments?.summary?.total_count ?? 0,
+      shares: post.shares?.count ?? 0,
+      url: post.permalink_url,
+    };
+  }
+  const video = await graph(
+    `${postId}?fields=${encodeURIComponent('likes.summary(true).limit(0),comments.summary(true).limit(0),permalink_url')}`,
+    page.access_token
+  );
+  if (video.error) return null;
+  return {
+    likes: video.likes?.summary?.total_count ?? 0,
+    comments: video.comments?.summary?.total_count ?? 0,
+    url: video.permalink_url ? `https://www.facebook.com${video.permalink_url}` : undefined,
+  };
+}
+
+async function instagramMetrics(mediaId: string, token: string): Promise<Metrics | null> {
+  const m = await graph(`${mediaId}?fields=like_count,comments_count,permalink`, token);
+  if (m.error) return null;
+  return { likes: m.like_count ?? 0, comments: m.comments_count ?? 0, url: m.permalink };
+}
+
+serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  try {
+    const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const cronSecret = Deno.env.get('CRON_SECRET');
+    const fromCron = !!cronSecret && req.headers.get('x-cron-secret') === cronSecret;
+
+    let ownerIds: string[] | null = null; // null = every workspace (cron)
+    let minAgeMs = 3 * 3600_000;
+    if (!fromCron) {
+      const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+        global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
+      });
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return json({ error: 'Unauthorized' }, 401);
+      const body = await req.json().catch(() => ({}));
+      ownerIds = [await resolveWorkspace(admin, user.id, body.workspace_id)];
+      minAgeMs = 10 * 60_000;
+    }
+
+    const since = new Date(Date.now() - WINDOW_DAYS * 86400_000).toISOString();
+    let query = admin
+      .from('platform_posts')
+      .select('id, platform, platform_post_id, metadata, metrics_updated_at, posts!inner(user_id)')
+      .eq('status', 'published')
+      .in('platform', SUPPORTED)
+      .not('platform_post_id', 'is', null)
+      .gte('published_at', since)
+      .limit(500);
+    if (ownerIds) query = query.in('posts.user_id', ownerIds);
+    const { data: rows, error } = await query;
+    if (error) throw error;
+
+    const due = (rows ?? []).filter(
+      (r: any) => !r.metrics_updated_at || Date.now() - new Date(r.metrics_updated_at).getTime() > minAgeMs
+    );
+
+    // One Meta account per workspace: load its token and Pages once.
+    const byOwner = new Map<string, any[]>();
+    for (const r of due) {
+      const owner = (r as any).posts.user_id;
+      byOwner.set(owner, [...(byOwner.get(owner) ?? []), r]);
+    }
+
+    let updated = 0;
+    let skipped = 0;
+    for (const [owner, list] of byOwner) {
+      const { data: accounts } = await admin
+        .from('social_accounts')
+        .select('platform, access_token')
+        .eq('user_id', owner)
+        .eq('connected', true)
+        .in('platform', SUPPORTED);
+      const tokenFor = (p: string) => accounts?.find((a: any) => a.platform === p)?.access_token as string | undefined;
+      let pages: MetaPage[] | null = null;
+
+      for (const r of list as any[]) {
+        const token = tokenFor(r.platform);
+        if (!token) {
+          skipped++;
+          continue;
+        }
+        let metrics: Metrics | null = null;
+        try {
+          if (r.platform === 'facebook') {
+            pages ??= await listPages(token).catch(() => []);
+            metrics = await facebookMetrics(r.platform_post_id, r.metadata?.page_id, pages);
+          } else {
+            metrics = await instagramMetrics(r.platform_post_id, token);
+          }
+        } catch (e) {
+          console.error('metrics', r.platform, (e as Error).message);
+        }
+        if (!metrics) {
+          skipped++;
+          continue;
+        }
+        await admin
+          .from('platform_posts')
+          .update({ metrics, metrics_updated_at: new Date().toISOString() })
+          .eq('id', r.id);
+        updated++;
+      }
+    }
+
+    return json({ updated, skipped });
+  } catch (err) {
+    return json({ error: (err as Error).message }, 400);
+  }
+});

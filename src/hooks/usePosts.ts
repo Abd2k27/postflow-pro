@@ -11,6 +11,8 @@ function toPlatformPost(row: any): PlatformPost {
     errorMessage: row.error_message ?? undefined,
     publishedAt: row.published_at ?? undefined,
     metadata: row.metadata ?? {},
+    metrics: row.metrics ?? null,
+    metricsUpdatedAt: row.metrics_updated_at ?? null,
   };
 }
 

@@ -24,12 +24,22 @@ export interface MediaAsset {
   storagePath?: string;
 }
 
+/** Engagement of a published channel post (refreshed every 6 hours). */
+export interface PostMetrics {
+  likes: number;
+  comments: number;
+  shares?: number;
+  url?: string;
+}
+
 export interface PlatformPost {
   platform: Platform;
   status: PublishStatus;
   platformPostId?: string;
   errorMessage?: string;
   publishedAt?: string;
+  metrics?: PostMetrics | null;
+  metricsUpdatedAt?: string | null;
   metadata?: Record<string, unknown>;
 }
 

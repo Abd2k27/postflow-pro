@@ -14,6 +14,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { ArrowLeft, RotateCcw, ExternalLink, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
+import { MetricsLine } from '@/components/MetricsLine';
 
 export default function PostDetail() {
   const { t } = useTranslation();
@@ -194,6 +195,7 @@ export default function PostDetail() {
                       {pp.errorMessage && (
                         <p className="text-xs text-destructive">{pp.errorMessage}</p>
                       )}
+                      {pp.metrics && <MetricsLine metrics={pp.metrics} className="mt-1" />}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">

@@ -49,3 +49,7 @@ verify_jwt = false
 
 [functions.refresh-tokens]
 verify_jwt = false
+
+[functions.refresh-metrics]
+# Called by pg_cron (x-cron-secret) or by the app (the function checks the user itself)
+verify_jwt = false
