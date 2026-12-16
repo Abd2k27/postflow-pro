@@ -275,7 +275,7 @@ function PostComments({ post, channel, canReply }: { post: Post; channel: Platfo
           ))}
         </div>
       ) : threads.length === 0 ? (
-        !error && <NoComments text={t('When people comment on this post, their comments will show up here and you can reply without leaving PostFlow Pro.')} />
+        !error && collectErrors([post], data, channel).length === 0 && <NoComments text={t('When people comment on this post, their comments will show up here and you can reply without leaving PostFlow Pro.')} />
       ) : (
         threads.map(({ c, pp }) => (
           <CommentCard
@@ -319,7 +319,7 @@ function AllComments({ posts, channel, canReply }: { posts: Post[]; channel: Pla
         {isLoading ? (
           [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full rounded-2xl" />)
         ) : threads.length === 0 ? (
-          !error && <NoComments text={t('Comments on your Facebook and Instagram posts will show up here, in a single inbox.')} />
+          !error && collectErrors(posts, data, channel).length === 0 && <NoComments text={t('Comments on your Facebook and Instagram posts will show up here, in a single inbox.')} />
         ) : (
           threads.map(({ c, pp, post }) => (
             <CommentCard
