@@ -83,7 +83,7 @@ export const PLATFORM_CONFIG: Record<Platform, { label: string; color: string }>
   instagram: { label: 'Instagram', color: 'platform-instagram' },
   facebook: { label: 'Facebook', color: 'platform-facebook' },
   tiktok: { label: 'TikTok', color: 'platform-tiktok' },
-  youtube: { label: 'YouTube Shorts', color: 'platform-youtube' },
+  youtube: { label: 'YouTube', color: 'platform-youtube' },
   linkedin: { label: 'LinkedIn', color: 'platform-linkedin' },
 };
 

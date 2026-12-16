@@ -28,6 +28,11 @@ const REQUIREMENTS: Partial<Record<Platform, { text: string; linkLabel: string; 
     linkLabel: '',
     href: '',
   },
+  youtube: {
+    text: 'Publish videos to your YouTube channel. Vertical videos of 3 minutes or less become Shorts.',
+    linkLabel: 'Create a channel',
+    href: 'https://www.youtube.com/create_channel',
+  },
 };
 
 // The platform connects the account signed in on this browser: how to add a different one.
@@ -35,6 +40,7 @@ const ANOTHER_ACCOUNT_HINT: Partial<Record<Platform, string>> = {
   tiktok: 'To add another TikTok account, first sign out of TikTok on tiktok.com (or switch account there): TikTok connects the account signed in on this browser.',
   facebook: 'Each Page you select in Facebook becomes its own channel. To add Pages later, click Add an account and select them.',
   instagram: 'Each Instagram account linked to the Pages you select becomes its own channel. To add accounts later, click Add an account and select their Pages.',
+  youtube: 'To add another channel, choose it (or its Google account) on the Google sign-in screen.',
   linkedin: 'To add another LinkedIn profile, first sign out of LinkedIn on linkedin.com: LinkedIn connects the account signed in on this browser.',
 };
 

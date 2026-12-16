@@ -3,6 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { verifyState, type OAuthState } from '../_shared/oauthState.ts';
 import { listPages } from '../_shared/meta.ts';
 import { linkedinMember, linkedinPages, linkedinTokens } from '../_shared/linkedin.ts';
+import { googleRedirectUri } from '../_shared/google.ts';
 
 interface Channel {
   platform_user_id: string;
@@ -260,7 +261,8 @@ serve(async (req) => {
           code,
           client_id: clientId,
           client_secret: clientSecret,
-          redirect_uri: redirectUri,
+          // Must match the URI sent by connect-youtube
+          redirect_uri: googleRedirectUri(),
           grant_type: 'authorization_code',
         }),
       });
@@ -275,6 +277,7 @@ serve(async (req) => {
       });
       const channelData = await channelRes.json();
       const channel = channelData.items?.[0];
+      if (!channel) throw new Error('No YouTube channel on this Google account. Create one on youtube.com, then connect again.');
       username = channel?.snippet?.title ?? '';
       platformUserId = channel?.id ?? '';
       avatarUrl = channel?.snippet?.thumbnails?.default?.url ?? '';

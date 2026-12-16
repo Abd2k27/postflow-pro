@@ -440,7 +440,7 @@ async function publishToTikTok(post: any, account: any, _supabaseAdmin: any): Pr
 }
 
 async function publishToYouTube(post: any, account: any, supabaseAdmin: any): Promise<string> {
-  if (!post.media?.storage_path) throw new Error('No video attached to post');
+  if (!post.media?.storage_path || post.media?.type !== 'video') throw new Error('YouTube requires a video');
 
   // Get metadata
   const platformPost = post.platform_posts.find((pp: any) => pp.platform === 'youtube');
@@ -459,10 +459,14 @@ async function publishToYouTube(post: any, account: any, supabaseAdmin: any): Pr
   };
   const contentType = mimeMap[ext ?? ''] || 'video/mp4';
 
+  // YouTube rejects "<" and ">" in titles and descriptions; titles are 100 characters max.
+  const clean = (s: string) => s.replace(/[<>]/g, '');
+  const text = textFor(post, 'youtube');
+  const title = clean(String(metadata.title || text.split('\n')[0] || 'Video')).trim().slice(0, 100) || 'Video';
   const metadata_yt = {
     snippet: {
-      title: metadata.title || post.caption.substring(0, 100),
-      description: `${post.caption}\n\n${(post.hashtags ?? []).join(' ')}`.trim(),
+      title,
+      description: clean(text).slice(0, 5000),
       categoryId: '22', // People & Blogs
     },
     status: {
