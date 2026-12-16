@@ -4,7 +4,9 @@ import type { Post, PlatformPost } from '@/types/post';
 
 function toPlatformPost(row: any): PlatformPost {
   return {
+    id: row.id,
     platform: row.platform,
+    accountId: row.account_id ?? null,
     status: row.status,
     platformPostId: row.platform_post_id ?? undefined,
     errorMessage: row.error_message ?? undefined,

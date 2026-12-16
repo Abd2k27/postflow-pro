@@ -77,6 +77,7 @@ import { LANGUAGES, setLanguage, type Language } from '@/i18n';
 import { PLATFORM_CONFIG } from '@/types/post';
 import { AccentPicker, BackgroundPicker, ThemeModePicker } from '@/components/ThemePicker';
 import { useApplyAppTheme } from '@/hooks/useAppTheme';
+import { planName } from '@/lib/plans';
 
 const SECTIONS = [
   {
@@ -487,7 +488,7 @@ function PlanSection() {
   const limit = profile?.postLimit || 10;
   const { t } = useTranslation();
   return (
-    <Block title="Plans & usage" description={t('You are on the {{plan}} plan during early access.', { plan: t((profile?.plan ?? 'free').replace(/^./, (c) => c.toUpperCase())) })}>
+    <Block title="Plans & usage" description={t('You are on the {{plan}} plan during early access.', { plan: planName(profile?.plan) })}>
       <div className="flex justify-between text-sm">
         <span className="font-medium">{t('Posts')}</span>
         <span className="text-muted-foreground">

@@ -13,6 +13,10 @@ import { useWorkspaceId } from '@/contexts/WorkspaceContext';
 interface MetaSettingsProps {
   platform: 'facebook' | 'instagram';
   onChange: (settings: MetaMetadata) => void;
+  /** The connected Meta account to list Pages from (several can be connected). */
+  accountId?: string;
+  /** Shown in the title when several accounts of this network are selected. */
+  accountLabel?: string;
 }
 
 export interface MetaMetadata {
@@ -31,12 +35,14 @@ interface MetaPage {
   instagram?: { id: string; username?: string };
 }
 
-function useMetaPages(platform: 'facebook' | 'instagram') {
+function useMetaPages(platform: 'facebook' | 'instagram', accountId?: string) {
   const wsId = useWorkspaceId();
   return useQuery({
-    queryKey: ['meta-pages', platform, wsId],
+    queryKey: ['meta-pages', platform, wsId, accountId ?? null],
     queryFn: async () => {
-      const { data, error } = await supabase.functions.invoke('get-meta-pages', { body: { platform, workspace_id: wsId } });
+      const { data, error } = await supabase.functions.invoke('get-meta-pages', {
+        body: { platform, workspace_id: wsId, account_id: accountId },
+      });
       if (error) throw error;
       return (data?.pages ?? []) as MetaPage[];
     },
@@ -44,8 +50,8 @@ function useMetaPages(platform: 'facebook' | 'instagram') {
   });
 }
 
-export function MetaSettings({ platform, onChange }: MetaSettingsProps) {
-  const { data: pages, isLoading, error } = useMetaPages(platform);
+export function MetaSettings({ platform, onChange, accountId, accountLabel }: MetaSettingsProps) {
+  const { data: pages, isLoading, error } = useMetaPages(platform, accountId);
   const isFacebook = platform === 'facebook';
   const { t } = useTranslation();
 
@@ -80,6 +86,7 @@ export function MetaSettings({ platform, onChange }: MetaSettingsProps) {
         <CardTitle className="text-sm font-bold flex items-center gap-2">
           <Icon className={`h-4 w-4 ${color}`} />
           <span>{isFacebook ? t('Facebook Settings') : t('Instagram Settings')}</span>
+          {accountLabel && <span className="font-normal text-muted-foreground">· {accountLabel}</span>}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">

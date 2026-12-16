@@ -176,6 +176,10 @@ serve(async (req) => {
       ? new Date(Date.now() + expiresIn * 1000).toISOString()
       : null;
 
+    if (!platformUserId) throw new Error('Could not identify the account. Please try again.');
+
+    // One row per connected identity: connecting the same account again refreshes it,
+    // another account of the same network is added next to it.
     const { error: upsertError } = await supabaseAdmin
       .from('social_accounts')
       .upsert({
@@ -191,10 +195,17 @@ serve(async (req) => {
         token_expires_at: tokenExpiresAt,
         platform_user_id: platformUserId,
       }, {
-        onConflict: 'user_id,platform',
+        onConflict: 'user_id,platform,platform_user_id',
       });
 
-    if (upsertError) throw upsertError;
+    if (upsertError) {
+      const limit = upsertError.message?.match(/ACCOUNT_LIMIT:(\d+)/)?.[1];
+      if (limit) {
+        // The app shows a translated message for this code
+        throw new Error(`ACCOUNT_LIMIT:${limit}`);
+      }
+      throw upsertError;
+    }
 
     return Response.redirect(state.redirect_url, 302);
   } catch (err) {

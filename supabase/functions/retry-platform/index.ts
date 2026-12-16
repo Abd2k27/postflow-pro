@@ -20,8 +20,8 @@ serve(async (req) => {
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) throw new Error('Unauthorized');
 
-    const { post_id, platform } = await req.json();
-    if (!post_id || !platform) throw new Error('Missing post_id or platform');
+    const { post_id, platform, platform_post_id } = await req.json();
+    if (!post_id || (!platform && !platform_post_id)) throw new Error('Missing post_id or channel');
 
     // Access check: the caller must belong to the post's workspace (RLS also enforces it below)
     const { data: post } = await supabase
@@ -38,11 +38,14 @@ serve(async (req) => {
     await requireRole(supabaseAdmin, user.id, post.user_id, PUBLISHERS);
 
     // Reset the platform_post status to pending
-    const { error } = await supabase
+    // Only a failed channel is retried: published ones are never sent twice.
+    let reset = supabase
       .from('platform_posts')
       .update({ status: 'pending', error_message: null })
       .eq('post_id', post_id)
-      .eq('platform', platform);
+      .eq('status', 'failed');
+    reset = platform_post_id ? reset.eq('id', platform_post_id) : reset.eq('platform', platform);
+    const { error } = await reset;
 
     if (error) throw error;
 

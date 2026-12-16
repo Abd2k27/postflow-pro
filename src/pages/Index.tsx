@@ -284,7 +284,7 @@ export default function Dashboard() {
                             {p.platformPosts.map((pp) => {
                               const Icon = PlatformIcons[pp.platform];
                               return (
-                                <span key={pp.platform} className={cn('flex h-5 w-5 items-center justify-center rounded-full ring-2 ring-card', PLATFORM_TILE[pp.platform])}>
+                                <span key={pp.id ?? pp.platform} className={cn('flex h-5 w-5 items-center justify-center rounded-full ring-2 ring-card', PLATFORM_TILE[pp.platform])}>
                                   <Icon className="h-2.5 w-2.5" />
                                 </span>
                               );
@@ -339,7 +339,7 @@ export default function Dashboard() {
                         {p.platformPosts.map((pp) => {
                           const Icon = PlatformIcons[pp.platform];
                           return (
-                            <span key={pp.platform} className="flex items-center gap-1">
+                            <span key={pp.id ?? pp.platform} className="flex items-center gap-1">
                               <Icon className="h-3 w-3 text-muted-foreground" />
                               <StatusBadge status={pp.status} />
                             </span>

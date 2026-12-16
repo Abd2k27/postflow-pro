@@ -1,11 +1,13 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceId } from '@/contexts/WorkspaceContext';
-import type { Post, PlatformPost, Platform } from '@/types/post';
+import type { Post, PlatformPost, PostChannel } from '@/types/post';
 
 function toPlatformPost(row: any): PlatformPost {
   return {
+    id: row.id,
     platform: row.platform,
+    accountId: row.account_id ?? null,
     status: row.status,
     platformPostId: row.platform_post_id ?? undefined,
     errorMessage: row.error_message ?? undefined,
@@ -64,84 +66,16 @@ export function usePosts() {
   });
 }
 
-interface CreatePostInput {
-  caption: string;
-  hashtags: string[];
-  platforms: Platform[];
-  scheduledAt?: string;
-  mediaId?: string;
-  platformMetadata?: Record<string, any>;
-}
-
-interface CreatePostResult {
-  post: any;
-}
-
-export function useCreatePost() {
-  const wsId = useWorkspaceId();
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (input: CreatePostInput): Promise<CreatePostResult> => {
-      const status = input.scheduledAt ? 'scheduled' : 'publishing';
-
-      const { data: post, error: postError } = await supabase
-        .from('posts')
-        .insert({
-          user_id: wsId!,
-          caption: input.caption,
-          hashtags: input.hashtags,
-          media_id: input.mediaId ?? null,
-          scheduled_at: input.scheduledAt ?? null,
-          status,
-        })
-        .select()
-        .single();
-
-      if (postError) throw postError;
-
-      const platformRows = [
-        ...input.platforms.map((platform) => ({
-          post_id: post.id,
-          platform,
-          status: 'pending' as const,
-          metadata: input.platformMetadata?.[platform] ?? {},
-        })),
-      ];
-
-      if (platformRows.length > 0) {
-        const { error: ppError } = await supabase
-          .from('platform_posts')
-          .insert(platformRows);
-        if (ppError) throw ppError;
-      }
-
-      // Only call publish edge function if there are auto platforms
-      if (!input.scheduledAt && input.platforms.length > 0) {
-        supabase.functions.invoke('publish-post', {
-          body: { post_id: post.id },
-        });
-      }
-
-      return { post };
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['posts'] });
-      queryClient.invalidateQueries({ queryKey: ['stats'] });
-    },
-  });
-}
-
 export interface SavePostInput {
   /** Existing draft or scheduled post to update; omit to create. */
   id?: string;
   caption: string;
   hashtags: string[];
-  platforms: Platform[];
+  /** Destinations: one per account, each with its own settings. */
+  channels: PostChannel[];
   mediaId?: string | null;
   /** Carousel: media after the first one. */
   extraMediaIds?: string[];
-  platformMetadata?: Record<string, unknown>;
   /** 'approval' submits a contributor's post for review (it never goes out by itself). */
   mode: 'draft' | 'approval' | 'now' | 'schedule';
   scheduledAt?: string;
@@ -184,19 +118,20 @@ export function useSavePost() {
         postId = data.id;
       }
 
-      if (input.platforms.length > 0) {
+      if (input.channels.length > 0) {
         const { error } = await supabase.from('platform_posts').insert(
-          input.platforms.map((platform) => ({
+          input.channels.map((c) => ({
             post_id: postId,
-            platform,
+            platform: c.platform,
+            account_id: c.accountId,
             status: 'pending' as const,
-            metadata: input.platformMetadata?.[platform] ?? {},
+            metadata: c.metadata ?? {},
           }))
         );
         if (error) throw error;
       }
 
-      if (input.mode === 'now' && input.platforms.length > 0) {
+      if (input.mode === 'now' && input.channels.length > 0) {
         supabase.functions.invoke('publish-post', { body: { post_id: postId } });
       }
       return { id: postId! };

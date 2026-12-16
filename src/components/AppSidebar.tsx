@@ -24,6 +24,8 @@ import { PlatformIcons, PLATFORM_TILE } from '@/components/PlatformIcon';
 import { PLATFORM_CONFIG } from '@/types/post';
 import { cn } from '@/lib/utils';
 import { useComposer } from '@/components/composer/ComposerContext';
+import { planName } from '@/lib/plans';
+import { channelLabel } from '@/lib/channels';
 
 const navItems = [
   { title: 'Home', url: '/dashboard', icon: Home },
@@ -48,8 +50,10 @@ export function AppSidebar() {
   const { data: stats } = useStats();
   const { data: accounts } = useAccounts();
   const connected = accounts?.filter((a) => a.connected) ?? [];
+  // Onboarding progress counts networks (Facebook, Instagram, TikTok), not accounts
+  const networks = new Set(connected.map((a) => a.platform)).size;
   const [hideProgress, setHideProgress] = useState(() => localStorage.getItem('pf:hide-channel-progress') === '1');
-  const showProgress = !collapsed && !hideProgress && accounts !== undefined && connected.length < 3;
+  const showProgress = !collapsed && !hideProgress && accounts !== undefined && networks < 3;
 
   const plan = profile?.plan ?? 'free';
   const postLimit = profile?.postLimit ?? 10;
@@ -104,10 +108,21 @@ export function AppSidebar() {
                 const Icon = PlatformIcons[account.platform];
                 return (
                   <SidebarMenuItem key={account.id}>
-                    <SidebarMenuButton asChild tooltip={account.username || PLATFORM_CONFIG[account.platform].label}>
+                    <SidebarMenuButton asChild tooltip={channelLabel(account)}>
                       <NavLink to="/accounts" className={itemClass} activeClassName="">
-                        <span className={cn('flex h-6 w-6 shrink-0 items-center justify-center rounded-full', PLATFORM_TILE[account.platform])}>
-                          <Icon className="h-3 w-3" />
+                        <span className="relative h-6 w-6 shrink-0">
+                          {account.avatarUrl ? (
+                            <img src={account.avatarUrl} alt="" className="h-6 w-6 rounded-full object-cover" />
+                          ) : (
+                            <span className={cn('flex h-6 w-6 items-center justify-center rounded-full', PLATFORM_TILE[account.platform])}>
+                              <Icon className="h-3 w-3" />
+                            </span>
+                          )}
+                          {account.avatarUrl && (
+                            <span className={cn('absolute -bottom-0.5 -right-0.5 flex h-3 w-3 items-center justify-center rounded-full ring-1 ring-sidebar', PLATFORM_TILE[account.platform])}>
+                              <Icon className="h-[7px] w-[7px]" />
+                            </span>
+                          )}
                         </span>
                         {!collapsed && (
                           <span className="truncate">{account.username || PLATFORM_CONFIG[account.platform].label}</span>
@@ -145,10 +160,10 @@ export function AppSidebar() {
             >
               <X className="h-3 w-3" />
             </button>
-            <p className="text-xs font-semibold">{t('{{count}}/3 channels connected', { count: connected.length })}</p>
+            <p className="text-xs font-semibold">{t('{{count}}/3 channels connected', { count: networks })}</p>
             <div className="mt-2 grid grid-cols-3 gap-1">
               {[0, 1, 2].map((i) => (
-                <span key={i} className={cn('h-1.5 rounded-full', i < connected.length ? 'bg-success' : 'bg-muted')} />
+                <span key={i} className={cn('h-1.5 rounded-full', i < networks ? 'bg-success' : 'bg-muted')} />
               ))}
             </div>
             <Link to="/accounts" className="mt-2 inline-block text-xs font-semibold text-primary hover:underline">
@@ -169,7 +184,7 @@ export function AppSidebar() {
         {!collapsed && (
           <div className="rounded-2xl bg-pastel-sky/60 p-3">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold">{t('{{plan}} plan', { plan: plan.charAt(0).toUpperCase() + plan.slice(1) })}</span>
+              <span className="font-semibold">{t('Plan: {{plan}}', { plan: planName(plan) })}</span>
               <span className="text-muted-foreground">{t('{{used}}/{{limit}} posts', { used: totalPosts, limit: postLimit })}</span>
             </div>
             <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-card">

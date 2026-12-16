@@ -24,6 +24,7 @@ import { PlatformIcons, PLATFORM_TILE } from '@/components/PlatformIcon';
 import { SUPPORT_EMAIL } from '@/lib/site';
 import { cn } from '@/lib/utils';
 import { PLATFORM_CONFIG, type Platform } from '@/types/post';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 
 const LIVE: { id: Platform; name: string }[] = [
   { id: 'facebook', name: 'Facebook' },
@@ -275,6 +276,7 @@ export default function Landing() {
             <a href="#faq" className="transition-colors hover:text-foreground">{t('FAQ')}</a>
           </nav>
           <div className="flex items-center gap-2">
+            <LanguageSwitcher />
             <Link to="/login" className="hidden sm:block">
               <Button variant="outline" size="sm">{t('Log in')}</Button>
             </Link>
@@ -449,7 +451,7 @@ export default function Landing() {
                 <span className="text-muted-foreground">{t('during early access')}</span>
               </p>
               <ul className="mt-8 space-y-3 text-sm">
-                {['Facebook, Instagram & TikTok', 'Publish now or schedule', 'Calendar & media library', 'Email support'].map((f) => (
+                {['Facebook, Instagram & TikTok', 'Up to 3 social accounts', 'Publish now or schedule', 'Calendar & media library', 'Email support'].map((f) => (
                   <li key={f} className="flex items-center gap-3"><Check className="h-4 w-4" /> {t(f)}</li>
                 ))}
               </ul>
@@ -462,7 +464,7 @@ export default function Landing() {
               <h3 className="mt-5 text-lg font-semibold">{t('Pro')}</h3>
               <p className="mt-2 text-5xl font-semibold tracking-tight text-muted-foreground/50">{t('Soon')}</p>
               <ul className="mt-8 space-y-3 text-sm text-muted-foreground">
-                {['More posts and channels', 'AI Assistant', 'Post insights', 'Team workspace'].map((f) => (
+                {['More social accounts and posts', 'Several accounts per network', 'Priority support'].map((f) => (
                   <li key={f} className="flex items-center gap-3"><Check className="h-4 w-4" /> {t(f)}</li>
                 ))}
               </ul>

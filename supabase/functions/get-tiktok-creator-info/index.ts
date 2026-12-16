@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { resolveWorkspace } from '../_shared/workspace.ts';
+import { findAccount } from '../_shared/accounts.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -24,16 +25,9 @@ serve(async (req) => {
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     const ownerId = await resolveWorkspace(admin, user.id, body.workspace_id);
 
-    // Get the workspace's TikTok account
-    const { data: account, error: accountError } = await admin
-      .from('social_accounts')
-      .select('*')
-      .eq('user_id', ownerId)
-      .eq('platform', 'tiktok')
-      .eq('connected', true)
-      .single();
-
-    if (accountError || !account) throw new Error('TikTok account not connected');
+    // The chosen TikTok account of the workspace (or its first one)
+    const account = await findAccount(admin, ownerId, 'tiktok', body.account_id);
+    if (!account) throw new Error('TikTok account not connected');
 
     const res = await fetch('https://open.tiktokapis.com/v2/post/publish/creator_info/query/', {
       method: 'POST',

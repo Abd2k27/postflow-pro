@@ -14,6 +14,13 @@ export interface SocialAccount {
   connectionMode: ConnectionMode;
 }
 
+/** One destination of a post: an account and its own settings. */
+export interface PostChannel {
+  accountId: string;
+  platform: Platform;
+  metadata: Record<string, unknown>;
+}
+
 export interface MediaAsset {
   id: string;
   url: string;
@@ -33,7 +40,11 @@ export interface PostMetrics {
 }
 
 export interface PlatformPost {
+  /** Row id of this channel post. */
+  id?: string;
   platform: Platform;
+  /** The account it goes to (several accounts per network are allowed). */
+  accountId?: string | null;
   status: PublishStatus;
   platformPostId?: string;
   errorMessage?: string;

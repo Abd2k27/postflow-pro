@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceId } from '@/contexts/WorkspaceContext';
-import type { SocialAccount } from '@/types/post';
+import { PLATFORM_CONFIG, type SocialAccount } from '@/types/post';
+import { channelLabel } from '@/lib/channels';
 
 function toSocialAccount(row: any): SocialAccount {
   return {
@@ -35,3 +36,12 @@ export function useAccounts() {
   });
 }
 
+
+/** "TikTok · @name" for a channel post (falls back to the network name). */
+export function useChannelLabel() {
+  const { data: accounts } = useAccounts();
+  return (pp: { platform: SocialAccount['platform']; accountId?: string | null }) => {
+    const a = accounts?.find((x) => x.id === pp.accountId);
+    return a ? channelLabel(a) : PLATFORM_CONFIG[pp.platform].label;
+  };
+}

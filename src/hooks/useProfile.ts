@@ -9,6 +9,8 @@ interface Profile {
   avatarUrl: string | null;
   plan: string;
   postLimit: number;
+  /** Connected social accounts allowed by the plan. */
+  accountLimit: number;
   notifyPublish: boolean;
   notifyFailure: boolean;
   onboardingCompleted: boolean;
@@ -22,6 +24,7 @@ function toProfile(row: any): Profile {
     avatarUrl: row.avatar_url,
     plan: row.plan,
     postLimit: row.post_limit,
+    accountLimit: row.account_limit ?? 3,
     notifyPublish: row.notify_publish,
     notifyFailure: row.notify_failure,
     onboardingCompleted: row.onboarding_completed ?? false,

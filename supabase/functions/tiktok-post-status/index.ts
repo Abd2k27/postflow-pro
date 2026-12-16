@@ -2,6 +2,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { fetchTikTokPublishStatus } from '../_shared/tiktok.ts';
 import { canAccessWorkspace } from '../_shared/workspace.ts';
+import { findAccount } from '../_shared/accounts.ts';
 
 // Refreshes the status of a TikTok post that is still processing (called by the post page).
 const corsHeaders = {
@@ -36,27 +37,33 @@ serve(async (req) => {
       .maybeSingle();
     if (!post || !(await canAccessWorkspace(admin, user.id, post.user_id))) return json({ error: 'Post not found' }, 404);
 
-    const pp = (post.platform_posts ?? []).find((p: any) => p.platform === 'tiktok');
-    if (!pp || pp.status !== 'publishing' || !pp.platform_post_id) {
-      return json({ status: pp?.status ?? null });
+    // Every TikTok channel of the post (one per TikTok account)
+    const tiktok = (post.platform_posts ?? []).filter((p: any) => p.platform === 'tiktok');
+    const processing = tiktok.filter((p: any) => p.status === 'publishing' && p.platform_post_id);
+    if (!processing.length) {
+      const st = tiktok.map((p: any) => p.status);
+      return json({ status: st.includes('failed') ? 'failed' : st[0] ?? null });
     }
 
-    const { data: account } = await admin
-      .from('social_accounts')
-      .select('access_token')
-      .eq('user_id', post.user_id)
-      .eq('platform', 'tiktok')
-      .maybeSingle();
-    if (!account?.access_token) return json({ error: 'TikTok account not connected' }, 400);
-
-    const st = await fetchTikTokPublishStatus(account.access_token, pp.platform_post_id);
-    if (st.state === 'processing') return json({ status: 'publishing' });
-
-    const update = st.state === 'complete'
-      ? { status: 'published', published_at: new Date().toISOString(), error_message: null,
-          platform_post_id: st.postId ?? pp.platform_post_id }
-      : { status: 'failed', error_message: `TikTok: ${st.reason}` };
-    await admin.from('platform_posts').update(update).eq('id', pp.id);
+    const results: string[] = [];
+    for (const pp of processing) {
+      const account = await findAccount(admin, post.user_id, 'tiktok', pp.account_id);
+      if (!account?.access_token) {
+        results.push('publishing');
+        continue;
+      }
+      const st = await fetchTikTokPublishStatus(account.access_token, pp.platform_post_id);
+      if (st.state === 'processing') {
+        results.push('publishing');
+        continue;
+      }
+      const update = st.state === 'complete'
+        ? { status: 'published', published_at: new Date().toISOString(), error_message: null,
+            platform_post_id: st.postId ?? pp.platform_post_id }
+        : { status: 'failed', error_message: `TikTok: ${st.reason}` };
+      await admin.from('platform_posts').update(update).eq('id', pp.id);
+      results.push(update.status);
+    }
 
     // Recompute the overall post status
     const { data: all } = await admin.from('platform_posts').select('status').eq('post_id', post_id);
@@ -68,7 +75,7 @@ serve(async (req) => {
     }
     await admin.from('posts').update({ status: postStatus }).eq('id', post_id);
 
-    return json({ status: update.status });
+    return json({ status: results.includes('publishing') ? 'publishing' : results.includes('failed') ? 'failed' : 'published' });
   } catch (err) {
     return json({ error: err.message }, 400);
   }

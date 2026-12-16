@@ -10,7 +10,14 @@ export function useOAuthErrorToast() {
 
   useEffect(() => {
     if (!error) return;
-    toast.error(i18n.t('Account connection failed: {{error}}', { error }));
+    const limit = error.match(/^ACCOUNT_LIMIT:(\d+)$/)?.[1];
+    if (limit) {
+      toast.error(i18n.t('Your plan allows {{count}} connected accounts. Disconnect one to add another.', { count: Number(limit) }), {
+        duration: 8000,
+      });
+    } else {
+      toast.error(i18n.t('Account connection failed: {{error}}', { error }));
+    }
     const next = new URLSearchParams(searchParams);
     next.delete('error');
     setSearchParams(next, { replace: true });

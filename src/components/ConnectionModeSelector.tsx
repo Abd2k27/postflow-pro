@@ -2,7 +2,8 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { PlatformIcons, PLATFORM_TILE } from '@/components/PlatformIcon';
 import { Platform, PLATFORM_CONFIG, SocialAccount } from '@/types/post';
-import { CheckCircle2, Link2, Unlink } from 'lucide-react';
+import { CheckCircle2, Info, Link2, Plus, Unlink } from 'lucide-react';
+import { handle } from '@/lib/channels';
 import { cn } from '@/lib/utils';
 
 // Meta only allows publishing to Pages and Instagram professional accounts (no personal profiles)
@@ -24,27 +25,41 @@ const REQUIREMENTS: Partial<Record<Platform, { text: string; linkLabel: string; 
   },
 };
 
+// The platform connects the account signed in on this browser: how to add a different one.
+const ANOTHER_ACCOUNT_HINT: Partial<Record<Platform, string>> = {
+  tiktok: 'To add another TikTok account, first sign out of TikTok on tiktok.com (or switch account there): TikTok connects the account signed in on this browser.',
+  facebook: 'All the Pages you grant are available in the composer. To add another Facebook profile, first switch profile on facebook.com.',
+  instagram: 'All the Instagram accounts linked to the Pages you grant are available in the composer. To add another Facebook profile, first switch profile on facebook.com.',
+};
+
 interface ConnectionModeSelectorProps {
   platform: Platform;
-  account?: SocialAccount;
+  /** Connected accounts of this network (several are allowed). */
+  accounts: SocialAccount[];
   onConnect: (platform: Platform) => void;
-  onDisconnect: (accountId: string, platform: Platform) => void;
+  onDisconnect: (account: SocialAccount) => void;
   /** Owners and admins only; others see the status without buttons. */
   canManage?: boolean;
+  /** False when the plan's account limit is reached. */
+  canAdd?: boolean;
+  limitReason?: string;
 }
 
 export function ConnectionModeSelector({
   platform,
-  account,
+  accounts,
   onConnect,
   onDisconnect,
   canManage = true,
+  canAdd = true,
+  limitReason,
 }: ConnectionModeSelectorProps) {
   const { t } = useTranslation();
   const Icon = PlatformIcons[platform];
   const config = PLATFORM_CONFIG[platform];
-  const isConnected = account?.connected ?? false;
+  const isConnected = accounts.length > 0;
   const req = REQUIREMENTS[platform];
+  const hint = ANOTHER_ACCOUNT_HINT[platform];
 
   return (
     <div
@@ -62,29 +77,62 @@ export function ConnectionModeSelector({
           {isConnected ? (
             <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-success">
               <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-              {account?.username ? t('Connected as {{name}}', { name: account.username }) : t('Connected')}
+              {t('{{count}} account(s) connected', { count: accounts.length })}
             </p>
           ) : (
             <p className="mt-0.5 text-xs text-muted-foreground">{t('Not connected')}</p>
           )}
         </div>
-        {!canManage ? null : isConnected ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="shrink-0 gap-1.5 text-muted-foreground hover:text-destructive"
-            onClick={() => onDisconnect(account!.id, platform)}
-          >
-            <Unlink className="h-3.5 w-3.5" /> {t('Disconnect')}
-          </Button>
-        ) : (
-          <Button size="sm" className="shrink-0 gap-1.5" onClick={() => onConnect(platform)}>
-            <Link2 className="h-3.5 w-3.5" /> {t('Connect')}
-          </Button>
+        {canManage && (
+          <span title={!canAdd ? limitReason : undefined}>
+            <Button
+              size="sm"
+              variant={isConnected ? 'outline' : 'default'}
+              className="shrink-0 gap-1.5"
+              disabled={!canAdd}
+              onClick={() => onConnect(platform)}
+            >
+              {isConnected ? <Plus className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
+              {isConnected ? t('Add an account') : t('Connect')}
+            </Button>
+          </span>
         )}
       </div>
 
-      {req && (
+      {isConnected && (
+        <ul className="divide-y divide-border/70 rounded-lg border border-border/70">
+          {accounts.map((a) => (
+            <li key={a.id} className="flex items-center gap-3 px-3 py-2">
+              {a.avatarUrl ? (
+                <img src={a.avatarUrl} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
+              ) : (
+                <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-full', PLATFORM_TILE[platform])}>
+                  <Icon className="h-3.5 w-3.5" />
+                </span>
+              )}
+              <span className="min-w-0 flex-1 truncate text-sm font-medium">{handle(a.username) || config.label}</span>
+              {canManage && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 shrink-0 gap-1.5 text-muted-foreground hover:text-destructive"
+                  onClick={() => onDisconnect(a)}
+                >
+                  <Unlink className="h-3.5 w-3.5" /> {t('Disconnect')}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {isConnected && canManage && hint && (
+        <p className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {t(hint)}
+        </p>
+      )}
+
+      {req && !isConnected && (
         <p className="text-xs leading-relaxed text-muted-foreground">
           {t(req.text)}{' '}
           {req.href && (

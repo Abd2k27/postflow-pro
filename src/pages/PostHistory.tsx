@@ -27,6 +27,8 @@ import { useCurrentWorkspace } from '@/contexts/WorkspaceContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useMemberNames } from '@/hooks/useTeam';
 import { MetricsLine } from '@/components/MetricsLine';
+import { useAccounts, useChannelLabel } from '@/hooks/useAccounts';
+import { handle } from '@/lib/channels';
 
 const TABS: { id: PublishTab; label: string; empty: string }[] = [
   { id: 'queue', label: 'Queue', empty: 'Nothing scheduled yet. Plan a post and it will wait here until it goes out.' },
@@ -56,6 +58,7 @@ function PostRow({
 }) {
   const navigate = useNavigate();
   const { openComposer } = useComposer();
+  const labelFor = useChannelLabel();
   const failed = post.platformPosts.some((pp) => pp.status === 'failed');
   const { can } = useCurrentWorkspace();
   const { user } = useAuth();
@@ -90,7 +93,7 @@ function PostRow({
           {post.platformPosts.map((pp) => {
             const Icon = PlatformIcons[pp.platform];
             return (
-              <span key={pp.platform} className="flex items-center gap-1.5">
+              <span key={pp.id ?? pp.platform} className="flex items-center gap-1.5" title={labelFor(pp)}>
                 <span className={cn('flex h-5 w-5 items-center justify-center rounded-full', PLATFORM_TILE[pp.platform])}>
                   <Icon className="h-2.5 w-2.5" />
                 </span>
@@ -157,7 +160,10 @@ export default function PostHistory() {
   const [params, setParams] = useSearchParams();
   const view = params.get('view') === 'calendar' ? 'calendar' : 'list';
   const tab = (params.get('tab') as PublishTab) || 'queue';
-  const [channel, setChannel] = useState<Platform | 'all'>('all');
+  // Filter by account ("platform:x" for older posts without one)
+  const [channel, setChannel] = useState<string>('all');
+  const { data: allAccounts } = useAccounts();
+  const keyOf = (pp: { accountId?: string | null; platform: Platform }) => pp.accountId ?? `platform:${pp.platform}`;
   const [tagFilter, setTagFilter] = useState<string[]>([]);
 
   const { data: posts, isLoading } = usePosts();
@@ -177,7 +183,7 @@ export default function PostHistory() {
     () =>
       (posts ?? []).filter(
         (p) =>
-          (channel === 'all' || p.platformPosts.some((pp) => pp.platform === channel)) &&
+          (channel === 'all' || p.platformPosts.some((pp) => keyOf(pp) === channel)) &&
           (!tagFilter.length || p.tagIds.some((t) => tagFilter.includes(t)))
       ),
     [posts, channel, tagFilter]
@@ -188,10 +194,20 @@ export default function PostHistory() {
     return c;
   }, [filtered]);
   const channelsInUse = useMemo(() => {
-    const set = new Set<Platform>();
-    (posts ?? []).forEach((p) => p.platformPosts.forEach((pp) => set.add(pp.platform)));
-    return [...set];
-  }, [posts]);
+    const map = new Map<string, { platform: Platform; username?: string }>();
+    (posts ?? []).forEach((p) =>
+      p.platformPosts.forEach((pp) =>
+        map.set(keyOf(pp), { platform: pp.platform, username: allAccounts?.find((a) => a.id === pp.accountId)?.username })
+      )
+    );
+    const perNetwork = (pl: Platform) => [...map.values()].filter((c) => c.platform === pl).length;
+    return [...map.entries()].map(([key, c]) => ({
+      key,
+      platform: c.platform,
+      // Several accounts of one network: tell them apart by name
+      label: perNetwork(c.platform) > 1 && c.username ? handle(c.username) : PLATFORM_CONFIG[c.platform].label,
+    }));
+  }, [posts, allAccounts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const grouped = useMemo(() => {
     const list = filtered
@@ -322,19 +338,19 @@ export default function PostHistory() {
             >
               {t('All channels')}
             </button>
-            {channelsInUse.map((p) => {
-              const Icon = PlatformIcons[p];
+            {channelsInUse.map((c) => {
+              const Icon = PlatformIcons[c.platform];
               return (
                 <button
-                  key={p}
-                  onClick={() => setChannel(p)}
-                  title={PLATFORM_CONFIG[p].label}
+                  key={c.key}
+                  onClick={() => setChannel(c.key)}
+                  title={c.label}
                   className={cn(
                     'flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors',
-                    channel === p ? 'border-foreground bg-foreground text-background' : 'border-border text-muted-foreground hover:text-foreground'
+                    channel === c.key ? 'border-foreground bg-foreground text-background' : 'border-border text-muted-foreground hover:text-foreground'
                   )}
                 >
-                  <Icon className="h-3 w-3" /> {PLATFORM_CONFIG[p].label}
+                  <Icon className="h-3 w-3" /> {c.label}
                 </button>
               );
             })}
