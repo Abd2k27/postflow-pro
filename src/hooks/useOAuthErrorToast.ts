@@ -7,6 +7,23 @@ import i18n from '@/i18n';
 export function useOAuthErrorToast() {
   const [searchParams, setSearchParams] = useSearchParams();
   const error = searchParams.get('error');
+  const limited = searchParams.get('limited');
+
+  // Some Pages / Instagram accounts did not fit in the plan
+  useEffect(() => {
+    const m = limited?.match(/^(\d+):(\d+)$/);
+    if (!m) return;
+    toast.warning(
+      i18n.t('{{count}} Pages or accounts were not added: your plan allows {{limit}} connected accounts.', {
+        count: Number(m[1]),
+        limit: Number(m[2]),
+      }),
+      { duration: 10000 }
+    );
+    const next = new URLSearchParams(searchParams);
+    next.delete('limited');
+    setSearchParams(next, { replace: true });
+  }, [limited, searchParams, setSearchParams]);
 
   useEffect(() => {
     if (!error) return;

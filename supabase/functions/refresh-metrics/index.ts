@@ -5,7 +5,7 @@
 // needs video.list: they will be added once granted.
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { GRAPH, listPages, type MetaPage } from '../_shared/meta.ts';
+import { GRAPH, pagesFor, type MetaPage } from '../_shared/meta.ts';
 import { resolveWorkspace } from '../_shared/workspace.ts';
 
 const corsHeaders = {
@@ -114,7 +114,7 @@ serve(async (req) => {
     for (const [owner, list] of byOwner) {
       const { data: accounts } = await admin
         .from('social_accounts')
-        .select('id, platform, access_token')
+        .select('id, platform, access_token, platform_user_id, username, avatar_url, platform_settings')
         .eq('user_id', owner)
         .eq('connected', true)
         .in('platform', SUPPORTED);
@@ -134,7 +134,7 @@ serve(async (req) => {
         let metrics: Metrics | null = null;
         try {
           if (r.platform === 'facebook') {
-            if (!pagesByAccount.has(account.id)) pagesByAccount.set(account.id, await listPages(token).catch(() => []));
+            if (!pagesByAccount.has(account.id)) pagesByAccount.set(account.id, await pagesFor(account).catch(() => []));
             metrics = await facebookMetrics(r.platform_post_id, r.metadata?.page_id, pagesByAccount.get(account.id)!);
           } else {
             metrics = await instagramMetrics(r.platform_post_id, token);
