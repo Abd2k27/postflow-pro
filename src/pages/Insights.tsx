@@ -14,6 +14,9 @@ import { usePosts } from '@/hooks/usePosts';
 import { useAccounts } from '@/hooks/useAccounts';
 import { INSIGHT_PLATFORMS, interactions, postMetrics, useRefreshMetrics } from '@/hooks/useInsights';
 import { useCurrentWorkspace } from '@/contexts/WorkspaceContext';
+import { FOLLOWER_PLATFORMS, growthByChannel, useFollowerCounts } from '@/hooks/useFollowers';
+import { FollowerGrowth } from '@/components/FollowerGrowth';
+import { channelLabel } from '@/lib/channels';
 import { format } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import { PLATFORM_CONFIG, type Post } from '@/types/post';
@@ -79,6 +82,9 @@ export default function Insights() {
   const refresh = useRefreshMetrics();
 
   const connectedInsight = (accounts ?? []).filter((a) => a.connected && INSIGHT_PLATFORMS.includes(a.platform));
+  const followerAccounts = useMemo(() => (accounts ?? []).filter((a) => a.connected && FOLLOWER_PLATFORMS.includes(a.platform)), [accounts]);
+  const { data: followerCounts, isLoading: followersLoading } = useFollowerCounts(range, followerAccounts);
+  const growth = useMemo(() => growthByChannel(followerAccounts, followerCounts), [followerAccounts, followerCounts]);
 
   const stats = useMemo(() => {
     const since = Date.now() - range * 86400_000;
@@ -166,9 +172,13 @@ export default function Insights() {
       'Average interactions per post by publishing day: ' +
         [1, 2, 3, 4, 5, 6, 0].map((i) => `${WEEKDAYS[i]} ${n(stats.weekday[i].value)} (${stats.weekday[i].count} posts)`).join(', ') + '.',
       'By time of day: ' + DAY_PARTS.map((p, i) => `${p.label} ${n(stats.parts[i].value)} (${stats.parts[i].count} posts)`).join(', ') + '.',
+      'Followers: ' +
+        (growth.length
+          ? growth.map((g) => `${channelLabel(g.account)} ${g.current} (${g.change >= 0 ? '+' : ''}${g.change} since ${g.since})`).join('; ')
+          : 'not counted yet') + '.',
     ];
     return lines.join('\n');
-  }, [stats, range]);
+  }, [stats, range, growth]);
 
   // Monday first
   const weekdayRows = [1, 2, 3, 4, 5, 6, 0].map((i) => ({ label: t(WEEKDAYS[i]), ...stats.weekday[i] }));
@@ -258,6 +268,8 @@ export default function Insights() {
                 tone="bg-pastel-lilac text-violet-900 dark:text-violet-200"
               />
             </div>
+
+            {followerAccounts.length > 0 && <FollowerGrowth growth={growth} loading={followersLoading} range={range} />}
 
             {stats.measured === 0 ? (
               <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-border py-14 text-center">

@@ -1002,4 +1002,9 @@ export const fr: Record<string, string> = {
   "No connected channel in this list": "Aucun canal connecté dans cette liste",
   "Post limit reached": "Limite de posts atteinte",
   "This list is empty": "Cette liste est vide",
+  "Counted every day on Facebook, Instagram and YouTube. The curve grows a little more each day.": "Comptés chaque jour sur Facebook, Instagram et YouTube. La courbe s'allonge un peu plus chaque jour.",
+  "The first count is being taken: come back in a moment.": "Le premier relevé est en cours : revenez dans un instant.",
+  "Since {{date}} (first count)": "Depuis le {{date}} (premier relevé)",
+  "Over the last {{count}} days": "Sur les {{count}} derniers jours",
+  "First count today: the change appears from tomorrow.": "Premier relevé aujourd'hui : l'évolution s'affiche dès demain.",
 };
