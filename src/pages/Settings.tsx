@@ -121,7 +121,7 @@ const ALL_IDS = ALL_ITEMS.map((i) => i.id);
 function Block({ title, description, children, action }: { title: string; description?: string; children?: React.ReactNode; action?: React.ReactNode }) {
   const { t } = useTranslation();
   return (
-    <section className="rounded-3xl border border-border/80 bg-card p-6 shadow-soft">
+    <section className="rounded-3xl border border-border/80 bg-card p-4 shadow-soft sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold">{t(title)}</h2>
@@ -500,7 +500,7 @@ function PlanSection() {
       </div>
       <div className="mt-5 rounded-2xl bg-pastel-lilac/60 p-4 text-sm">
         <p className="font-semibold">{t('Pro is coming soon')}</p>
-        <p className="mt-1 text-muted-foreground">{t('More posts and channels, AI Assistant and post insights. Early users get the best deal.')}</p>
+        <p className="mt-1 text-sm text-muted-foreground sm:text-base">{t('More posts and channels, AI Assistant and post insights. Early users get the best deal.')}</p>
       </div>
     </Block>
   );
@@ -950,7 +950,7 @@ function SettingsNav({ section, onPick }: { section: SectionId; onPick: (id: Sec
               key={it.id}
               onClick={() => onPick(it.id)}
               className={cn(
-                'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
+                'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors max-md:min-h-11',
                 section === it.id ? 'bg-card text-foreground shadow-soft' : 'text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground'
               )}
             >
@@ -983,20 +983,20 @@ export default function SettingsPage() {
         <SettingsNav section={section} onPick={pick} />
       </aside>
       <main className="min-w-0 flex-1">
-        <div className="flex items-center gap-2 border-b border-border/80 p-3 md:hidden">
+        <div className="app-header sticky top-0 z-20 flex items-center gap-2 border-b border-border/80 bg-background/80 pb-1.5 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-[max(0.375rem,env(safe-area-inset-top))] backdrop-blur md:hidden">
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label={t('Open settings menu')}>
+              <Button variant="ghost" size="icon" className="h-11 w-11" aria-label={t('Open settings menu')}>
                 <Menu className="h-5 w-5" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="w-64 p-4">
+            <SheetContent side="left" className="w-64 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]">
               <SettingsNav section={section} onPick={pick} />
             </SheetContent>
           </Sheet>
           <span className="font-semibold">{t(current.label)}</span>
         </div>
-        <div className="mx-auto max-w-3xl animate-fade-up space-y-6 px-4 py-8 sm:px-8">
+        <div className="mx-auto max-w-3xl animate-fade-up space-y-4 pb-[max(2rem,calc(env(safe-area-inset-bottom)+1.5rem))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-5 sm:space-y-6 sm:px-8 sm:py-8">
           <h1 className="hidden text-2xl font-semibold md:block">{t(current.label)}</h1>
           {section === 'profile' && <ProfileSection />}
           {section === 'preferences' && <PreferencesSection />}

@@ -36,11 +36,14 @@ export function TagPicker({
   onChange,
   label,
   className,
+  iconOnlyOnMobile = false,
 }: {
   value: string[];
   onChange: (ids: string[]) => void;
   label?: string;
   className?: string;
+  /** Phones show only the tag icon until a tag is picked (crowded toolbars) */
+  iconOnlyOnMobile?: boolean;
 }) {
   const { data: tags } = useTags();
   const saveTag = useSaveTag();
@@ -65,6 +68,8 @@ export function TagPicker({
   return (
     <Popover>
       <PopoverTrigger
+        aria-label={label ?? t('Tags')}
+        title={label ?? t('Tags')}
         className={cn(
           'flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-semibold text-muted-foreground transition hover:text-foreground',
           className
@@ -79,7 +84,7 @@ export function TagPicker({
             {selected.length > 2 && <span>+{selected.length - 2}</span>}
           </span>
         ) : (
-          label ?? t('Tags')
+          <span className={cn(iconOnlyOnMobile && 'hidden sm:inline')}>{label ?? t('Tags')}</span>
         )}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 rounded-2xl p-2">

@@ -44,8 +44,8 @@ function Panel({ title, icon: Icon, action, children, className }: {
   className?: string;
 }) {
   return (
-    <section className={cn('rounded-2xl border border-border/80 bg-card p-5 shadow-soft', className)}>
-      <header className="mb-4 flex items-center justify-between">
+    <section className={cn('rounded-2xl border border-border/80 bg-card p-4 shadow-soft sm:p-5', className)}>
+      <header className="mb-3 flex items-center justify-between gap-2 sm:mb-4">
         <h2 className="flex items-center gap-2 text-sm font-semibold">
           <Icon className="h-4 w-4 text-muted-foreground" /> {title}
         </h2>
@@ -174,11 +174,11 @@ export default function Dashboard() {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto max-w-6xl space-y-6">
+      <div className="mx-auto max-w-6xl space-y-4 sm:space-y-6">
         {/* Header */}
         <div className="space-y-4">
           <div>
-            <h1 className="text-2xl font-semibold sm:text-3xl">
+            <h1 className="text-xl font-semibold sm:text-2xl lg:text-3xl">
               👋 {greeting}{firstName ? `, ${firstName}` : ''}!
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">{format(now, t('EEE, MMM d yyyy')).replace(/^./, (c) => c.toUpperCase())}</p>
@@ -191,7 +191,7 @@ export default function Dashboard() {
           <section className="rounded-2xl border border-border/80 bg-card shadow-soft">
             <button
               onClick={() => setCollapsed((c) => !c)}
-              className="flex w-full items-center justify-between px-5 py-4 text-left"
+              className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left sm:px-5 sm:py-4"
             >
               <span className="text-sm font-semibold">{t('Get started with PostFlow Pro')}</span>
               <span className="flex items-center gap-3 text-xs text-muted-foreground">
@@ -200,7 +200,7 @@ export default function Dashboard() {
               </span>
             </button>
             {!collapsed && (
-              <div className="grid gap-4 border-t border-border/80 p-5 lg:grid-cols-[minmax(0,240px)_1fr]">
+              <div className="grid gap-4 border-t border-border/80 p-4 sm:p-5 lg:grid-cols-[minmax(0,240px)_1fr]">
                 <ol className="space-y-1">
                   {steps.map((s) => (
                     <li key={s.id}>
@@ -225,7 +225,7 @@ export default function Dashboard() {
                     </li>
                   ))}
                 </ol>
-                <div className="flex flex-col justify-between gap-6 rounded-2xl bg-pastel-sky/50 p-6 xl:flex-row xl:items-center">
+                <div className="flex flex-col justify-between gap-4 rounded-2xl bg-pastel-sky/50 p-4 sm:gap-6 sm:p-6 xl:flex-row xl:items-center">
                   <div className="max-w-md">
                     <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-card shadow-soft">
                       <active.icon className="h-5 w-5" />
@@ -249,16 +249,16 @@ export default function Dashboard() {
         )}
 
         {/* Scorecard */}
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-3 gap-2 sm:gap-4">
           {cards.map((c) => (
-            <div key={c.label} className={cn('flex items-center gap-4 rounded-2xl p-5', c.bg)}>
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card/80">
-                <c.icon className="h-5 w-5" />
+            <div key={c.label} className={cn('flex flex-col items-start gap-2 rounded-2xl p-3 lg:flex-row lg:items-center lg:gap-4 lg:p-5', c.bg)} title={c.hint}>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-card/80 lg:h-11 lg:w-11">
+                <c.icon className="h-4 w-4 lg:h-5 lg:w-5" />
               </span>
-              <div>
-                {postsLoading ? <Skeleton className="h-7 w-12" /> : <p className="text-2xl font-semibold tracking-tight">{c.value}</p>}
-                <p className="text-sm font-medium">{c.label}</p>
-                <p className="text-xs text-foreground/60">{c.hint}</p>
+              <div className="min-w-0">
+                {postsLoading ? <Skeleton className="h-7 w-12" /> : <p className="text-xl font-semibold tracking-tight lg:text-2xl">{c.value}</p>}
+                <p className="text-xs font-medium leading-tight lg:text-sm">{c.label}</p>
+                <p className="hidden text-xs text-foreground/60 lg:block">{c.hint}</p>
               </div>
             </div>
           ))}
@@ -266,7 +266,7 @@ export default function Dashboard() {
 
         <WeeklyGoalsPanel posts={posts ?? []} />
 
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-4 sm:gap-6 lg:grid-cols-2">
           {/* Up next */}
           <Panel
             title={t('Up next')}
@@ -289,8 +289,8 @@ export default function Dashboard() {
                           onClick={() => navigate(`/post/${p.id}`)}
                           className="flex w-full items-center gap-3 rounded-xl border border-border/80 p-2.5 text-left transition hover:bg-muted/50"
                         >
-                          <span className="text-xs font-semibold">{format(postDate(p), timeFmt)}</span>
-                          <span className="truncate text-sm">{p.caption || t('Untitled post')}</span>
+                          <span className="shrink-0 text-xs font-semibold">{format(postDate(p), timeFmt)}</span>
+                          <span className="min-w-0 truncate text-sm">{p.caption || t('Untitled post')}</span>
                           <span className="ml-auto flex -space-x-1">
                             {p.platformPosts.map((pp) => {
                               const Icon = PlatformIcons[pp.platform];

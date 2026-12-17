@@ -31,7 +31,7 @@ import { BIO_THEMES, BioPageView } from '@/pages/BioPage';
 function Block({ title, description, children, action }: { title: string; description?: string; children?: React.ReactNode; action?: React.ReactNode }) {
   const { t } = useTranslation();
   return (
-    <section className="rounded-3xl border border-border/80 bg-card p-6 shadow-soft">
+    <section className="rounded-3xl border border-border/80 bg-card p-4 shadow-soft sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold">{t(title)}</h2>

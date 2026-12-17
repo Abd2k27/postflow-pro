@@ -41,7 +41,7 @@ export function ReminderChannels({ accounts, onDisconnect, canManage, canAdd, li
   };
 
   return (
-    <div className="space-y-4 rounded-xl border border-border/70 bg-card p-5 shadow-soft">
+    <div className="space-y-4 rounded-xl border border-border/70 bg-card p-4 shadow-soft sm:p-5">
       <div className="flex items-start gap-3">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <BellRing className="h-5 w-5" />

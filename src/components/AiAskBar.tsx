@@ -76,13 +76,13 @@ export function AiAskBar({
           <ArrowUp className="h-4 w-4" />
         </button>
       </form>
-      <div className="flex flex-wrap gap-1.5 pl-1">
+      <div className="scrollbar-none -mx-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:pl-1 sm:pr-0">
         {shortcuts.map((s) => (
           <button
             key={s.label}
             type="button"
             onClick={s.onClick}
-            className="inline-flex items-center gap-1 rounded-full bg-muted/70 px-2.5 py-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-muted/70 px-2.5 py-1.5 text-xs sm:py-1 sm:text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             <s.icon className="h-3 w-3" /> {t(s.label)}
           </button>

@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { Home, CalendarDays, Image, Settings, Plus, Lightbulb, MessagesSquare, X, BarChart3, Repeat, BellRing } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink } from '@/components/NavLink';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Sidebar,
   SidebarContent,
@@ -39,12 +39,18 @@ const navItems = [
 ];
 
 const itemClass =
-  'gap-3 rounded-xl px-3 py-2 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground';
+  'gap-3 rounded-xl px-3 py-2 text-sm font-medium max-md:h-11 text-sidebar-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground';
 const activeClass = '!bg-card !text-foreground shadow-soft';
 
 export function AppSidebar() {
-  const { state } = useSidebar();
-  const collapsed = state === 'collapsed';
+  const { state, isMobile, setOpenMobile } = useSidebar();
+  // The phone drawer always shows labels, whatever the desktop sidebar's collapsed state
+  const collapsed = state === 'collapsed' && !isMobile;
+  const { pathname, search } = useLocation();
+  // Close the phone drawer once a link has been followed
+  useEffect(() => {
+    setOpenMobile(false);
+  }, [pathname, search, setOpenMobile]);
   const navigate = useNavigate();
   const { openComposer } = useComposer();
   const { t } = useTranslation();
@@ -66,7 +72,7 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border">
-      <SidebarHeader className="gap-4 p-4">
+      <SidebarHeader className="gap-4 p-4 max-md:pt-[max(1rem,env(safe-area-inset-top))]">
         <Link to="/dashboard" className="flex items-center gap-2.5">
           <img src="/Postflow_Pro.png" alt="PostFlow Pro" className="h-8 w-8 shrink-0 rounded-lg object-cover" />
           {!collapsed && <span className="text-[15px] font-bold tracking-tight">PostFlow Pro</span>}
@@ -76,7 +82,7 @@ export function AppSidebar() {
             <Plus className="h-4 w-4" />
           </Button>
         ) : (
-          <Button className="w-full" onClick={() => openComposer()}>
+          <Button className="w-full max-md:h-11" onClick={() => openComposer()}>
             <Plus className="h-4 w-4" /> {t('New post')}
           </Button>
         )}
@@ -169,7 +175,7 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="gap-2 p-4">
+      <SidebarFooter className="gap-2 p-4 max-md:pb-[max(1rem,env(safe-area-inset-bottom))]">
         {showProgress && (
           <div className="relative rounded-2xl border border-sidebar-border bg-card p-3">
             <button

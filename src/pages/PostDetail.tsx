@@ -95,13 +95,13 @@ export default function PostDetail() {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto max-w-3xl space-y-6">
-        <Button variant="ghost" onClick={() => navigate(-1)} className="gap-1.5">
+      <div className="mx-auto max-w-3xl space-y-4 sm:space-y-6">
+        <Button variant="ghost" onClick={() => navigate(-1)} className="-ml-3 gap-1.5">
           <ArrowLeft className="h-4 w-4" /> {t('Back')}
         </Button>
 
         <div>
-          <h1 className="text-2xl font-semibold sm:text-3xl">{t('Post Detail')}</h1>
+          <h1 className="text-xl font-semibold sm:text-2xl lg:text-3xl">{t('Post Detail')}</h1>
           <p className="mt-1 text-xs text-muted-foreground">
             Created {new Date(post.createdAt).toLocaleString()}
           </p>
@@ -119,13 +119,13 @@ export default function PostDetail() {
                   src={post.media.url}
                   controls
                   playsInline
-                  className="max-h-[480px] w-full rounded-lg bg-black object-contain"
+                  className="max-h-[60vh] w-full sm:max-h-[480px] rounded-lg bg-black object-contain"
                 />
               ) : (
                 <img
                   src={post.media.url}
                   alt={post.media.name}
-                  className="max-h-[480px] w-full rounded-lg object-contain"
+                  className="max-h-[60vh] w-full sm:max-h-[480px] rounded-lg object-contain"
                 />
               )}
             </CardContent>
