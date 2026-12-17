@@ -81,8 +81,17 @@ const commentable = (post: Post, channel: Platform | 'all') =>
   );
 
 function Avatar({ comment }: { comment: Comment }) {
-  return comment.avatar ? (
-    <img src={comment.avatar} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
+  // Google (YouTube) avatars refuse requests sent with a referrer from another site; a link that no
+  // longer works falls back to the initial.
+  const [broken, setBroken] = useState(false);
+  return comment.avatar && !broken ? (
+    <img
+      src={comment.avatar}
+      alt=""
+      referrerPolicy="no-referrer"
+      onError={() => setBroken(true)}
+      className="h-8 w-8 shrink-0 rounded-full object-cover"
+    />
   ) : (
     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-pastel-lilac text-xs font-semibold uppercase">
       {comment.author.slice(0, 1) || '?'}
