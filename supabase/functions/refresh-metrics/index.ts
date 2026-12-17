@@ -1,11 +1,15 @@
-// Post insights: fetch likes / comments / shares, and reach / views, of published posts from Facebook and Instagram.
+// Post insights: fetch likes / comments / shares, and reach / views, of published posts from Facebook,
+// Instagram, TikTok and YouTube.
 // - Cron (header x-cron-secret): every workspace, posts published in the last 90 days.
 // - App (user JWT + workspace_id): the caller's workspace, now (at most once every 10 minutes per post).
 // Reach / views need read_insights (Facebook) and instagram_manage_insights (Instagram): without
 // them (connections made before they were requested) they are simply left out.
+// YouTube (youtube.readonly): views, likes and comments. YouTube API policies forbid keeping its
+// statistics more than 30 days without refreshing them: older ones are cleared by the cron.
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { fetchTikTokPublishStatus } from '../_shared/tiktok.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { freshGoogleToken } from '../_shared/google.ts';
 import { GRAPH, pagesFor, type MetaPage } from '../_shared/meta.ts';
 import { resolveWorkspace } from '../_shared/workspace.ts';
 
@@ -16,7 +20,7 @@ const corsHeaders = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
-const SUPPORTED = ['facebook', 'instagram', 'tiktok'];
+const SUPPORTED = ['facebook', 'instagram', 'tiktok', 'youtube'];
 const WINDOW_DAYS = 90;
 
 interface Metrics {
@@ -141,6 +145,23 @@ async function tiktokMetrics(videoId: string, token: string): Promise<Metrics | 
   };
 }
 
+/** https://developers.google.com/youtube/v3/docs/videos/list (1 quota unit) */
+async function youtubeMetrics(videoId: string, token: string): Promise<Metrics | null> {
+  const res = await fetch(
+    `https://www.googleapis.com/youtube/v3/videos?part=statistics&id=${encodeURIComponent(videoId)}`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  const body = await res.json();
+  const s = body.items?.[0]?.statistics;
+  if (body.error || !s) return null;
+  return {
+    likes: Number(s.likeCount ?? 0),
+    comments: Number(s.commentCount ?? 0),
+    views: Number(s.viewCount ?? 0),
+    url: `https://www.youtube.com/watch?v=${videoId}`,
+  };
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   try {
@@ -190,7 +211,7 @@ serve(async (req) => {
     for (const [owner, list] of byOwner) {
       const { data: accounts } = await admin
         .from('social_accounts')
-        .select('id, platform, access_token, platform_user_id, username, avatar_url, platform_settings')
+        .select('id, platform, access_token, refresh_token, token_expires_at, platform_user_id, username, avatar_url, platform_settings')
         .eq('user_id', owner)
         .eq('connected', true)
         .in('platform', SUPPORTED);
@@ -223,6 +244,8 @@ serve(async (req) => {
               }
             }
             metrics = await tiktokMetrics(r.platform_post_id, token);
+          } else if (r.platform === 'youtube') {
+            metrics = await youtubeMetrics(r.platform_post_id, await freshGoogleToken(admin, account));
           } else {
             metrics = await instagramMetrics(r.platform_post_id, token);
           }
@@ -239,6 +262,15 @@ serve(async (req) => {
           .eq('id', r.id);
         updated++;
       }
+    }
+
+    if (fromCron) {
+      // YouTube statistics not refreshed for 30 days (video deleted, channel disconnected, older than the window)
+      await admin
+        .from('platform_posts')
+        .update({ metrics: null, metrics_updated_at: null })
+        .eq('platform', 'youtube')
+        .lt('metrics_updated_at', new Date(Date.now() - 30 * 86400_000).toISOString());
     }
 
     return json({ updated, skipped });

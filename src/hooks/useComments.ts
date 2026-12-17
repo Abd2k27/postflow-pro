@@ -10,8 +10,10 @@ export interface Comment {
   avatar?: string;
   created_at: string;
   likes?: number;
-  /** Written by the Page / Instagram account itself */
+  /** Written by the Page / Instagram account / YouTube channel itself */
   own?: boolean;
+  /** The comment on the network (YouTube: to reply there) */
+  url?: string;
   replies: Comment[];
 }
 
@@ -23,7 +25,7 @@ async function errorMessage(error: unknown, fallback: string): Promise<string> {
   return body?.error ?? fallback;
 }
 
-/** Comments of these channel posts (platform_posts ids, at most 20), fetched live from Meta. */
+/** Comments of these channel posts (platform_posts ids, at most 20), fetched live from Meta / YouTube. */
 export function useComments(ids: string[]) {
   const wsId = useWorkspaceId();
   const key = [...ids].sort();
