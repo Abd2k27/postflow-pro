@@ -6,15 +6,38 @@ import { cn } from '@/lib/utils';
 
 type Open = { mode: 'ideas' | 'template' | 'ask'; input?: string; key: number } | null;
 
-/** Dashboard shortcut to the AI Assistant: ask a question, or start ideas / a template. */
-export function AiAskBar({ className }: { className?: string }) {
+export interface AiQuestion {
+  label: string;
+  question: string;
+}
+
+/**
+ * Shortcut to the AI Assistant: ask a question, or start ideas / a template (dashboard).
+ * With context (Insights, Community), questions are answered from that page's data, and
+ * `questions` replaces the shortcuts.
+ */
+export function AiAskBar({
+  className,
+  context,
+  contextLabel,
+  questions,
+  placeholder,
+}: {
+  className?: string;
+  context?: string;
+  contextLabel?: string;
+  questions?: AiQuestion[];
+  placeholder?: string;
+}) {
   const { t } = useTranslation();
   const [question, setQuestion] = useState('');
   const [open, setOpen] = useState<Open>(null);
 
   const start = (mode: 'ideas' | 'template' | 'ask', input?: string) => setOpen({ mode, input, key: Date.now() });
 
-  const shortcuts = [
+  const shortcuts = questions
+    ? questions.map((q) => ({ label: q.label, icon: Sparkles, onClick: () => start('ask', q.question) }))
+    : [
     { label: 'Post ideas', icon: Lightbulb, onClick: () => start('ideas') },
     { label: 'Template', icon: FileText, onClick: () => start('template') },
     {
@@ -41,7 +64,7 @@ export function AiAskBar({ className }: { className?: string }) {
         <input
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder={t('Ask the AI Assistant anything…')}
+          placeholder={placeholder ?? t('Ask the AI Assistant anything…')}
           aria-label={t('Ask the AI Assistant')}
           className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
         />
@@ -73,6 +96,8 @@ export function AiAskBar({ className }: { className?: string }) {
           onOpenChange={(o) => !o && setOpen(null)}
           initialMode={open.mode}
           initialInput={open.input}
+          context={context}
+          contextLabel={contextLabel}
         />
       )}
     </div>

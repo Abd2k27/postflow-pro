@@ -179,35 +179,47 @@ export default function PostHistory() {
     setParams(next, { replace: true });
   };
 
+  const channelsInUse = useMemo(() => {
+    // One chip per channel name: the same account connected again (new connection, or TikTok's
+    // sandbox and production apps, which give it another id) keeps a single chip.
+    const groups = new Map<string, { platform: Platform; username?: string; keys: Set<string>; connected: boolean }>();
+    (posts ?? []).forEach((p) =>
+      p.platformPosts.forEach((pp) => {
+        const account = allAccounts?.find((a) => a.id === pp.accountId);
+        const name = account?.username?.trim().toLowerCase().replace(/^@/, '');
+        const id = name ? `${pp.platform}:name:${name}` : keyOf(pp);
+        const g = groups.get(id) ?? { platform: pp.platform, username: account?.username?.trim(), keys: new Set<string>(), connected: false };
+        g.keys.add(keyOf(pp));
+        g.connected ||= !!account?.connected;
+        groups.set(id, g);
+      })
+    );
+    const perNetwork = (pl: Platform) => [...groups.values()].filter((c) => c.platform === pl).length;
+    return [...groups.entries()].map(([key, c]) => ({
+      key,
+      keys: c.keys,
+      platform: c.platform,
+      connected: c.connected,
+      // Several accounts of one network: tell them apart by name
+      label: perNetwork(c.platform) > 1 && c.username ? handle(c.username) : PLATFORM_CONFIG[c.platform].label,
+    }));
+  }, [posts, allAccounts]);
+  const selectedKeys = channelsInUse.find((c) => c.key === channel)?.keys;
+
   const filtered = useMemo(
     () =>
       (posts ?? []).filter(
         (p) =>
-          (channel === 'all' || p.platformPosts.some((pp) => keyOf(pp) === channel)) &&
+          (channel === 'all' || p.platformPosts.some((pp) => selectedKeys?.has(keyOf(pp)))) &&
           (!tagFilter.length || p.tagIds.some((t) => tagFilter.includes(t)))
       ),
-    [posts, channel, tagFilter]
+    [posts, channel, tagFilter, selectedKeys]
   );
   const counts = useMemo(() => {
     const c: Record<PublishTab, number> = { queue: 0, approvals: 0, drafts: 0, sent: 0 };
     filtered.forEach((p) => c[postTab(p)]++);
     return c;
   }, [filtered]);
-  const channelsInUse = useMemo(() => {
-    const map = new Map<string, { platform: Platform; username?: string }>();
-    (posts ?? []).forEach((p) =>
-      p.platformPosts.forEach((pp) =>
-        map.set(keyOf(pp), { platform: pp.platform, username: allAccounts?.find((a) => a.id === pp.accountId)?.username })
-      )
-    );
-    const perNetwork = (pl: Platform) => [...map.values()].filter((c) => c.platform === pl).length;
-    return [...map.entries()].map(([key, c]) => ({
-      key,
-      platform: c.platform,
-      // Several accounts of one network: tell them apart by name
-      label: perNetwork(c.platform) > 1 && c.username ? handle(c.username) : PLATFORM_CONFIG[c.platform].label,
-    }));
-  }, [posts, allAccounts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const grouped = useMemo(() => {
     const list = filtered
@@ -344,10 +356,11 @@ export default function PostHistory() {
                 <button
                   key={c.key}
                   onClick={() => setChannel(c.key)}
-                  title={c.label}
+                  title={c.connected ? c.label : t('{{name}} · disconnected', { name: c.label })}
                   className={cn(
                     'flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors',
-                    channel === c.key ? 'border-foreground bg-foreground text-background' : 'border-border text-muted-foreground hover:text-foreground'
+                    channel === c.key ? 'border-foreground bg-foreground text-background' : 'border-border text-muted-foreground hover:text-foreground',
+                    !c.connected && channel !== c.key && 'border-dashed opacity-60'
                   )}
                 >
                   <Icon className="h-3 w-3" /> {c.label}

@@ -5,6 +5,7 @@ import { format, formatDistanceToNow } from '@/lib/dates';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, AtSign, Columns2, CornerDownRight, ExternalLink, Heart, List, Lock, MessageCircle, MessagesSquare, RefreshCw, Send } from 'lucide-react';
 import { DashboardLayout } from '@/components/DashboardLayout';
+import { AiAskBar } from '@/components/AiAskBar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MediaThumb } from '@/components/MediaThumb';
@@ -436,6 +437,20 @@ export default function Community() {
   );
   const active = sent.find((p) => p.id === activeId) ?? sent[0];
 
+  // What the AI Assistant answers from: the latest comments (same posts as the List view, so cached)
+  const aiChannels = useMemo(() => sent.flatMap((p) => commentable(p, channel).map((pp) => ({ pp, post: p }))).slice(0, 20), [sent, channel]);
+  const { data: aiComments } = useComments(tab === 'comments' ? aiChannels.map((c) => c.pp.id) : []);
+  const aiContext = useMemo(() => {
+    const one = (s: string, max: number) => s.replace(/\s+/g, ' ').slice(0, max);
+    const threads = aiChannels.flatMap(({ pp, post }) => (aiComments?.[pp.id]?.comments ?? []).map((c) => ({ c, pp, post })));
+    threads.sort((a, b) => new Date(b.c.created_at).getTime() - new Date(a.c.created_at).getTime());
+    const lines = threads.slice(0, 60).map(({ c, pp, post }) => {
+      const replies = c.replies.map((r) => `${r.own ? 'Reply from the account owner' : `Reply from ${r.author || 'someone'}`}: "${one(r.text, 200)}"`).join(' | ');
+      return `- ${PLATFORM_CONFIG[pp.platform].label}, on "${one(post.caption || 'Untitled post', 80)}", ${c.author || 'someone'} (${c.created_at.slice(0, 10)}${c.likes ? `, ${c.likes} likes` : ''}): "${one(c.text, 300)}"${c.own ? ' [written by the account owner]' : ''}${replies ? ` -> ${replies}` : ' -> no reply yet'}`;
+    });
+    return [`Latest comments on the user's posts (${threads.length} comments on ${aiChannels.length} channel posts):`, ...lines].join('\n');
+  }, [aiChannels, aiComments]);
+
   return (
     <DashboardLayout>
       <div className="mx-auto flex h-[calc(100vh-7rem)] max-w-7xl flex-col gap-5">
@@ -443,6 +458,18 @@ export default function Community() {
           <h1 className="flex items-center gap-2.5 text-2xl font-semibold sm:text-3xl">
             <MessagesSquare className="h-6 w-6" /> {t('Community')}
           </h1>
+          {tab === 'comments' && (
+            <AiAskBar
+              className="ml-auto"
+              context={aiContext}
+              contextLabel={t('Answers use the latest comments shown in Community.')}
+              placeholder={t('Ask the AI Assistant about your comments…')}
+              questions={[
+                { label: t('Summarize the comments'), question: t('Summarize what people say in my latest comments.') },
+                { label: t('Which ones need a reply?'), question: t('Which comments still need a reply, and what could I answer?') },
+              ]}
+            />
+          )}
           {tab === 'comments' && (
             <div className="flex rounded-full border border-border bg-card p-0.5">
               {[

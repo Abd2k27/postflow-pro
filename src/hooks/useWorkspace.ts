@@ -118,6 +118,10 @@ export function useDeleteSnippet() {
 
 /* ---------------- Preferences ---------------- */
 
+export type GoalId = 'posts' | 'days' | 'interactions' | 'views';
+/** Weekly targets; 0 or missing = not tracked */
+export type Goals = Partial<Record<GoalId, number>>;
+
 export interface Preferences {
   timeFormat: '24h' | '12h';
   weekStartsOn: 0 | 1;
@@ -127,6 +131,7 @@ export interface Preferences {
   theme?: ThemeMode;
   accent?: AccentId;
   background?: Background;
+  goals?: Goals;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {

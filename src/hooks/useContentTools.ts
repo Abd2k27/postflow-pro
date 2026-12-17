@@ -247,7 +247,8 @@ export interface AiMessage {
 /** Ideas, templates and free questions (Create page). Structured answers come back in `data`. */
 export function useAiCreate() {
   return useMutation({
-    mutationFn: async (input: { action: AiCreateAction; text: string; history?: AiMessage[] }) => {
+    /** context: data of the page the question is asked from, for the assistant to answer from it */
+    mutationFn: async (input: { action: AiCreateAction; text: string; history?: AiMessage[]; context?: string }) => {
       const { data, error } = await supabase.functions.invoke('ai-assist', { body: input });
       if (error) {
         const body = await (error as { context?: Response }).context?.json?.().catch(() => null);

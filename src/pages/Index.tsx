@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useMemo, useState } from 'react';
-import { addDays, differenceInCalendarWeeks, isSameDay, startOfDay, startOfWeek } from 'date-fns';
+import { addDays, differenceInCalendarWeeks, isSameDay, startOfDay } from 'date-fns';
 import { format } from '@/lib/dates';
 import { useNavigate } from 'react-router-dom';
 import { useComposer } from '@/components/composer/ComposerContext';
@@ -33,8 +33,8 @@ import { useMediaAssets } from '@/hooks/useMediaAssets';
 import { postDate, postTab } from '@/lib/postDate';
 import { cn } from '@/lib/utils';
 import { AiAskBar } from '@/components/AiAskBar';
+import { WeeklyGoalsPanel, useGoals, weeklyProgress } from '@/components/WeeklyGoals';
 
-const WEEKLY_GOAL = 3;
 
 function Panel({ title, icon: Icon, action, children, className }: {
   title: string;
@@ -60,7 +60,8 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const { openComposer } = useComposer();
   const { data: schedule } = usePostingSchedule();
-  const { timeFmt } = usePreferences();
+  const { timeFmt, prefs } = usePreferences();
+  const goals = useGoals();
   const { t } = useTranslation();
   const go = (to: string) => (to === '/compose' ? openComposer() : navigate(to));
   const { data: posts, isLoading: postsLoading } = usePosts();
@@ -132,8 +133,8 @@ export default function Dashboard() {
   const score = useMemo(() => {
     const list = posts ?? [];
     const sent = list.filter((p) => postTab(p) === 'sent');
-    const weekStart = startOfWeek(now, { weekStartsOn: 1 });
-    const thisWeek = list.filter((p) => postTab(p) !== 'drafts' && postDate(p) >= weekStart && postDate(p) < addDays(weekStart, 7)).length;
+    const thisWeek = weeklyProgress(list, prefs.weekStartsOn, now).posts;
+    const target = goals.posts ?? 0;
 
     const weeks = new Set(sent.map((p) => differenceInCalendarWeeks(now, postDate(p), { weekStartsOn: 1 })));
     let streak = 0;
@@ -145,9 +146,9 @@ export default function Dashboard() {
 
     const attempts = list.flatMap((p) => p.platformPosts).filter((pp) => pp.status === 'published' || pp.status === 'failed');
     const successRate = attempts.length ? Math.round((attempts.filter((a) => a.status === 'published').length / attempts.length) * 100) : null;
-    return { streak, thisWeek, goalPct: Math.min(100, Math.round((thisWeek / WEEKLY_GOAL) * 100)), successRate };
+    return { streak, thisWeek, target, goalPct: target ? Math.min(100, Math.round((thisWeek / target) * 100)) : null, successRate };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [posts]);
+  }, [posts, goals.posts, prefs.weekStartsOn]);
 
   /* ---------- Up next ---------- */
   const upNext = [0, 1, 2].map((i) => {
@@ -161,7 +162,13 @@ export default function Dashboard() {
 
   const cards = [
     { label: t('Week streak'), value: `${score.streak}`, hint: score.streak === 1 ? t('week in a row') : t('weeks in a row'), icon: Flame, bg: 'bg-pastel-mint' },
-    { label: t('Posting goal'), value: `${score.goalPct}%`, hint: t('{{done}}/{{goal}} posts this week', { done: score.thisWeek, goal: WEEKLY_GOAL }), icon: Target, bg: 'bg-pastel-sun' },
+    {
+      label: t('Posting goal'),
+      value: score.goalPct === null ? '—' : `${score.goalPct}%`,
+      hint: score.target ? t('{{done}}/{{goal}} posts this week', { done: score.thisWeek, goal: score.target }) : t('{{done}} posts this week', { done: score.thisWeek }),
+      icon: Target,
+      bg: 'bg-pastel-sun',
+    },
     { label: t('Success rate'), value: score.successRate === null ? '—' : `${score.successRate}%`, hint: t('of posts published without errors'), icon: CheckCircle2, bg: 'bg-pastel-lilac' },
   ];
 
@@ -256,6 +263,8 @@ export default function Dashboard() {
             </div>
           ))}
         </div>
+
+        <WeeklyGoalsPanel posts={posts ?? []} />
 
         <div className="grid gap-6 lg:grid-cols-2">
           {/* Up next */}

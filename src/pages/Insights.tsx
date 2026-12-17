@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { BarChart3, Clock, Eye, Heart, Info, Loader2, MessageCircle, RefreshCw, Repeat2, Send, Trophy, Users } from 'lucide-react';
 import { DashboardLayout } from '@/components/DashboardLayout';
+import { AiAskBar } from '@/components/AiAskBar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MediaThumb } from '@/components/MediaThumb';
@@ -143,6 +144,32 @@ export default function Insights() {
     }
   };
 
+  // What the AI Assistant answers from: the numbers shown on this page
+  const aiContext = useMemo(() => {
+    const n = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+    const lines = [
+      `Insights for the last ${range} days.`,
+      `Posts published: ${stats.published} (with statistics: ${stats.measured}).`,
+      `Totals: ${stats.total.likes} likes, ${stats.total.comments} comments, ${stats.total.shares} shares` +
+        (stats.hasReach ? `, reach ${stats.total.reach}, views ${stats.total.views}.` : '.'),
+      'By channel: ' +
+        (stats.byChannel.length
+          ? stats.byChannel
+              .map((c) => `${PLATFORM_CONFIG[c.platform].label} ${c.posts} posts, ${c.likes} likes, ${c.comments} comments, ${c.shares} shares${c.views !== undefined ? `, ${c.views} views` : ''}`)
+              .join('; ')
+          : 'none') + '.',
+      'Top posts:',
+      ...stats.top.map(
+        (x, i) =>
+          `${i + 1}. "${(x.post.caption || 'Untitled').replace(/\s+/g, ' ').slice(0, 120)}" on ${x.post.platformPosts.map((pp) => PLATFORM_CONFIG[pp.platform].label).join(', ')}, ${format(x.at!, 'EEE d MMM HH:mm')}: ${x.metrics!.likes} likes, ${x.metrics!.comments} comments, ${x.metrics!.shares ?? 0} shares${x.metrics!.views !== undefined ? `, ${x.metrics!.views} views` : ''}`
+      ),
+      'Average interactions per post by publishing day: ' +
+        [1, 2, 3, 4, 5, 6, 0].map((i) => `${WEEKDAYS[i]} ${n(stats.weekday[i].value)} (${stats.weekday[i].count} posts)`).join(', ') + '.',
+      'By time of day: ' + DAY_PARTS.map((p, i) => `${p.label} ${n(stats.parts[i].value)} (${stats.parts[i].count} posts)`).join(', ') + '.',
+    ];
+    return lines.join('\n');
+  }, [stats, range]);
+
   // Monday first
   const weekdayRows = [1, 2, 3, 4, 5, 6, 0].map((i) => ({ label: t(WEEKDAYS[i]), ...stats.weekday[i] }));
   const partRows = DAY_PARTS.map((p, i) => ({ label: t(p.label), ...stats.parts[i] }));
@@ -181,6 +208,18 @@ export default function Insights() {
             </Button>
           </div>
         </div>
+
+        <AiAskBar
+          className="max-w-2xl"
+          context={aiContext}
+          contextLabel={t('Answers use the statistics of the last {{count}} days shown on Insights.', { count: range })}
+          placeholder={t('Ask the AI Assistant about your statistics…')}
+          questions={[
+            { label: t('Summarize my results'), question: t('Summarize my results for this period in a few points.') },
+            { label: t('What works best?'), question: t('Which of my posts and channels work best, and why?') },
+            { label: t('When to post?'), question: t('Based on my statistics, when should I publish my next posts?') },
+          ]}
+        />
 
         {connectedInsight.length === 0 && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-pastel-sun/60 px-5 py-4 text-sm">

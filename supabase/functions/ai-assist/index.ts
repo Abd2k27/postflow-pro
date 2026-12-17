@@ -92,7 +92,7 @@ const TEMPLATE_SCHEMA = {
 };
 
 /** Builds the Gemini request for an action, or returns an error message. */
-function buildRequest(action: string, text: string, platform?: string, history?: unknown): GeminiRequest | string {
+function buildRequest(action: string, text: string, platform?: string, history?: unknown, context?: string): GeminiRequest | string {
   if (TASKS[action]) {
     return { system: COPYWRITER, contents: [{ role: 'user', parts: [{ text: `${TASKS[action](platform)}\n\nInput:\n${text}` }] }] };
   }
@@ -135,7 +135,11 @@ function buildRequest(action: string, text: string, platform?: string, history?:
       .slice(-6)
       .filter((m: any) => (m?.role === 'user' || m?.role === 'model') && typeof m.text === 'string')
       .map((m: any) => ({ role: m.role as 'user' | 'model', parts: [{ text: String(m.text).slice(0, 2000) }] }));
-    return { system: STRATEGIST, maxTokens: 1500, contents: [...past, { role: 'user', parts: [{ text }] }] };
+    // Data of the page the question was asked from (Insights, Community), built by the app
+    const system = context
+      ? `${STRATEGIST}\n\nThe user is looking at this data from their own PostFlow Pro account. Base your answer on it, quote its figures, and do not invent other figures:\n${context}`
+      : STRATEGIST;
+    return { system, maxTokens: 1500, contents: [...past, { role: 'user', parts: [{ text }] }] };
   }
   return 'Unknown action';
 }
@@ -158,7 +162,8 @@ serve(async (req) => {
     const platform = body.platform ? String(body.platform) : undefined;
     if (!text) return json({ error: 'Write something first.' }, 400);
     if (text.length > 4000) return json({ error: 'The text is too long for the assistant.' }, 400);
-    const request = buildRequest(action, text, platform, body.history);
+    const context = typeof body.context === 'string' ? body.context.slice(0, 8000) : undefined;
+    const request = buildRequest(action, text, platform, body.history, context);
     if (typeof request === 'string') return json({ error: request }, 400);
 
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
