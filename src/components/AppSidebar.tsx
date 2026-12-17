@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Home, CalendarDays, Image, Settings, Plus, Lightbulb, MessagesSquare, X, BarChart3 } from 'lucide-react';
+import { Home, CalendarDays, Image, Settings, Plus, Lightbulb, MessagesSquare, X, BarChart3, Repeat } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink } from '@/components/NavLink';
 import { Link, useNavigate } from 'react-router-dom';
@@ -31,6 +31,7 @@ const navItems = [
   { title: 'Home', url: '/dashboard', icon: Home },
   { title: 'Create', url: '/create', icon: Lightbulb },
   { title: 'Publish', url: '/history', icon: CalendarDays },
+  { title: 'Autolists', url: '/autolists', icon: Repeat },
   { title: 'Community', url: '/community', icon: MessagesSquare },
   { title: 'Insights', url: '/insights', icon: BarChart3 },
   { title: 'Media', url: '/media', icon: Image },

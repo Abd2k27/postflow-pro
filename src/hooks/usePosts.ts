@@ -37,6 +37,7 @@ function toPost(row: any): Post {
     tagIds: row.tag_ids ?? [],
     extraMediaIds: row.extra_media_ids ?? [],
     createdBy: row.created_by ?? null,
+    autolistId: row.autolist_id ?? null,
     platformPosts: (row.platform_posts ?? []).map(toPlatformPost),
     scheduledAt: row.scheduled_at ?? undefined,
     createdAt: row.created_at,
