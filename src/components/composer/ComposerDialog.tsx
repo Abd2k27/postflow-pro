@@ -20,6 +20,7 @@ import {
   Send,
   X,
   Zap,
+  BellRing,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -165,7 +166,11 @@ export function ComposerDialog({
   const has = (p: Platform) => selectedAccounts.some((a) => a.platform === p);
   const selectedPlatforms = [...new Set(selectedAccounts.map((a) => a.platform))];
   const countOf = (p: Platform) => selectedAccounts.filter((a) => a.platform === p).length;
-  const tiktokAccounts = selectedAccounts.filter((a) => a.platform === 'tiktok');
+  // Reminder channels: PostFlow Pro notifies the team, who publish by hand (no API settings to fill in)
+  const isReminder = (a: { connectionMode?: string }) => a.connectionMode === 'reminder';
+  const autoAccounts = selectedAccounts.filter((a) => !isReminder(a));
+  const reminderAccounts = selectedAccounts.filter(isReminder);
+  const tiktokAccounts = autoAccounts.filter((a) => a.platform === 'tiktok');
   const tiktokInfos = useTikTokCreatorInfos(tiktokAccounts.map((a) => a.id));
   const hashtagList = useMemo(
     () =>
@@ -280,14 +285,19 @@ export function ComposerDialog({
       const max = info?.data?.max_video_post_duration_sec || 600;
       if (media.kind === 'file' && media.duration && media.duration > max) return t('TikTok videos cannot exceed {{count}} minutes', { count: Math.floor(max / 60) });
     }
-    for (const a of selectedAccounts.filter((x) => x.platform === 'youtube')) {
+    for (const a of reminderAccounts) {
+      const name = channelLabel(a);
+      if ((a.platform === 'tiktok' || a.platform === 'youtube') && media?.type !== 'video') return t('{{channel}}: add a video to post there.', { channel: name });
+      if (a.platform === 'instagram' && !media) return t('{{channel}}: Instagram requires an image or a video', { channel: name });
+    }
+    for (const a of autoAccounts.filter((x) => x.platform === 'youtube')) {
       if (media?.type !== 'video') return t('YouTube only supports videos. Add a video or unselect YouTube.');
       if (!metaOf<YouTubeMetadata>(a.id)?.title?.trim()) return t('{{channel}}: please enter a video title', { channel: channelLabel(a) });
     }
-    for (const a of selectedAccounts.filter((x) => x.platform === 'facebook')) {
+    for (const a of autoAccounts.filter((x) => x.platform === 'facebook')) {
       if (!metaOf<MetaMetadata>(a.id)?.page_id) return t('Please select the Facebook Page to publish to');
     }
-    for (const a of selectedAccounts.filter((x) => x.platform === 'instagram')) {
+    for (const a of autoAccounts.filter((x) => x.platform === 'instagram')) {
       const meta = metaOf<MetaMetadata>(a.id);
       if (!meta?.ig_account_id) return t('Please select the Instagram account to publish to');
       if (!media) return t('Instagram requires an image or a video');
@@ -347,11 +357,13 @@ export function ComposerDialog({
       else if (kind === 'approval') toast.success(t('Submitted for approval'));
       else if (kind === 'now') {
         toast.success(t('Publishing to {{count}} channel(s)…', { count: selectedAccounts.length }));
-        if (has('tiktok')) {
+        if (tiktokAccounts.length) {
           toast.info(t('TikTok may take a few minutes to process your video before it shows on your profile.'), { duration: 8000 });
         }
       } else toast.success(t('Scheduled for {{date}}', { date: format(scheduledAt!, `EEE d MMM, ${timeFmt}`) }));
       onOpenChange(false);
+      // Reminder channels published now: go straight to the page that sends the post to the apps
+      if (kind === 'now' && reminderAccounts.length) return navigate(`/publish/${saved.id}`);
       navigate(`/history?tab=${kind === 'draft' ? 'drafts' : kind === 'approval' ? 'approvals' : kind === 'now' ? 'sent' : 'queue'}`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t('Could not save the post'));
@@ -421,6 +433,11 @@ export function ComposerDialog({
                     {a.avatarUrl && (
                       <span className={cn('absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full ring-2 ring-background', PLATFORM_TILE[a.platform])}>
                         <Icon className="h-2.5 w-2.5" />
+                      </span>
+                    )}
+                    {isReminder(a) && (
+                      <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-background text-primary ring-1 ring-border" title={t('Reminder channel')}>
+                        <BellRing className="h-2.5 w-2.5" />
                       </span>
                     )}
                   </button>
@@ -684,7 +701,17 @@ export function ComposerDialog({
 
             {/* Channel-specific settings */}
             <div className="space-y-4">
-              {selectedAccounts.map((a) => {
+              {reminderAccounts.length > 0 && (
+                <p className="flex items-start gap-2 rounded-xl bg-primary/5 px-4 py-3 text-sm">
+                  <BellRing className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <span>
+                    {t('Reminder: {{channels}}. At the scheduled time you get a notification, then publish it in a few taps from your phone.', {
+                      channels: reminderAccounts.map(channelLabel).join(', '),
+                    })}
+                  </span>
+                </p>
+              )}
+              {autoAccounts.map((a) => {
                 const label = countOf(a.platform) > 1 ? channelLabel(a) : undefined;
                 if (a.platform === 'facebook' || a.platform === 'instagram')
                   return (
@@ -761,13 +788,13 @@ export function ComposerDialog({
         </div>
 
         {/* Footer */}
-        {has('tiktok') && media?.type === 'video' && (
+        {tiktokAccounts.length > 0 && media?.type === 'video' && (
           <div className="border-t border-border/80 px-6 pt-3">
             <TikTokConsent meta={tiktokMeta} />
           </div>
         )}
         <div
-          className={cn('flex flex-wrap items-center justify-between gap-3 px-6 py-4', !(has('tiktok') && media?.type === 'video') && 'border-t border-border/80')}
+          className={cn('flex flex-wrap items-center justify-between gap-3 px-6 py-4', !(tiktokAccounts.length > 0 && media?.type === 'video') && 'border-t border-border/80')}
           title={blockedReason}
         >
           {reviewing ? (

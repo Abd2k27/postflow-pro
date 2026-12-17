@@ -1,6 +1,6 @@
 export type Platform = 'twitter' | 'instagram' | 'facebook' | 'tiktok' | 'youtube' | 'linkedin';
 
-export type ConnectionMode = 'assisted' | 'auto';
+export type ConnectionMode = 'assisted' | 'auto' | 'reminder';
 
 export type PublishStatus = 'pending' | 'publishing' | 'published' | 'failed' | 'awaiting_confirmation';
 

@@ -9,12 +9,12 @@ import { cn } from '@/lib/utils';
 // Meta only allows publishing to Pages and Instagram professional accounts (no personal profiles)
 const REQUIREMENTS: Partial<Record<Platform, { text: string; linkLabel: string; href: string }>> = {
   facebook: {
-    text: 'Publishing works with Facebook Pages you manage. Personal profiles are not supported by Meta.',
+    text: 'Publishing works with Facebook Pages you manage. For a personal profile, add it as a reminder channel below.',
     linkLabel: 'Create a Page',
     href: 'https://www.facebook.com/pages/create',
   },
   instagram: {
-    text: 'Requires an Instagram Business or Creator account linked to a Facebook Page. Personal accounts are not supported by Meta.',
+    text: 'Requires an Instagram Business or Creator account linked to a Facebook Page. For a personal account, add it as a reminder channel below.',
     linkLabel: 'Switch to a professional account',
     href: 'https://help.instagram.com/502981923235522',
   },

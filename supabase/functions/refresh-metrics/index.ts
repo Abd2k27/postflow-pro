@@ -214,6 +214,8 @@ serve(async (req) => {
         .select('id, platform, access_token, refresh_token, token_expires_at, platform_user_id, username, avatar_url, platform_settings')
         .eq('user_id', owner)
         .eq('connected', true)
+        // Reminder channels have no API access
+        .neq('connection_mode', 'reminder')
         .in('platform', SUPPORTED);
       // The channel's own account, else the first account of that network (older posts)
       const accountFor = (r: any) =>

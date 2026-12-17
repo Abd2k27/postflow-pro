@@ -215,6 +215,8 @@ serve(async (req) => {
       .select('id, platform, access_token, refresh_token, token_expires_at, platform_user_id, username, avatar_url, platform_settings')
       .eq('user_id', ownerId)
       .eq('connected', true)
+      // Reminder channels have no API access
+      .neq('connection_mode', 'reminder')
       .in('platform', SUPPORTED);
     // The post's own channel; posts made before Pages / Instagram accounts became separate
     // channels point to an account that no longer exists: use a channel of the same network.

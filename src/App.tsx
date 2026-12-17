@@ -29,6 +29,7 @@ import PublicBioPage from "./pages/BioPage";
 import ShortLink from "./pages/ShortLink";
 import Insights from "./pages/Insights";
 import Autolists from "./pages/Autolists";
+import ToPublish from "./pages/ToPublish";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -68,6 +69,8 @@ const App = () => (
             <Route path="/insights" element={<ProtectedRoute><Insights /></ProtectedRoute>} />
             <Route path="/autolists" element={<ProtectedRoute><Autolists /></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
+            <Route path="/to-publish" element={<ProtectedRoute><ToPublish /></ProtectedRoute>} />
+            <Route path="/publish/:id" element={<ProtectedRoute><ToPublish /></ProtectedRoute>} />
             <Route path="/join/:token" element={<Join />} />
             <Route path="/bio/:slug" element={<PublicBioPage />} />
             <Route path="/l/:code" element={<ShortLink />} />

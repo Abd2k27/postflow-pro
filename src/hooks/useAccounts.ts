@@ -27,7 +27,7 @@ export function useAccounts() {
         // Never select token columns: members of a workspace must not read them.
         .select('id, user_id, platform, username, avatar_url, connected, connected_at, connection_mode')
         .eq('user_id', wsId!)
-        .eq('connection_mode', 'auto')
+        .in('connection_mode', ['auto', 'reminder'])
         .order('platform');
       if (error) throw error;
       return (data ?? []).map(toSocialAccount);

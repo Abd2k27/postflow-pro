@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { DashboardLayout } from '@/components/DashboardLayout';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ConnectionModeSelector } from '@/components/ConnectionModeSelector';
+import { ReminderChannels } from '@/components/ReminderChannels';
 import { PLATFORM_CONFIG, Platform } from '@/types/post';
 import { useAccounts } from '@/hooks/useAccounts';
 import { toast } from 'sonner';
@@ -117,7 +118,7 @@ export default function ConnectedAccounts() {
                 <ConnectionModeSelector
                   key={platform}
                   platform={platform}
-                  accounts={connected.filter((a) => a.platform === platform)}
+                  accounts={connected.filter((a) => a.platform === platform && a.connectionMode !== 'reminder')}
                   onConnect={handleConnect}
                   onDisconnect={handleDisconnect}
                   canManage={can.manageChannels}
@@ -131,6 +132,16 @@ export default function ConnectedAccounts() {
                 />
               ))}
         </div>
+
+        {!isLoading && (
+          <ReminderChannels
+            accounts={connected.filter((a) => a.connectionMode === 'reminder')}
+            onDisconnect={handleDisconnect}
+            canManage={can.manageChannels}
+            canAdd={canAdd}
+            limitReason={limitReason}
+          />
+        )}
 
         <div>
           <h2 className="text-sm font-medium text-muted-foreground">{t('Coming soon')}</h2>

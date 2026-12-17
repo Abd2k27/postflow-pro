@@ -60,6 +60,8 @@ serve(async (req) => {
       .from('social_accounts')
       .select('id, user_id, platform, access_token, refresh_token, token_expires_at, platform_user_id, platform_settings')
       .eq('connected', true)
+      // Reminder channels have no API access
+      .neq('connection_mode', 'reminder')
       .in('platform', FOLLOWER_PLATFORMS);
     let ownerId: string | null = null;
     if (!fromCron) {
