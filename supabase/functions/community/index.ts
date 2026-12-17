@@ -4,11 +4,12 @@
 // Permissions: pages_read_engagement + pages_read_user_content + pages_manage_engagement (Facebook),
 // instagram_manage_comments (Instagram). Without them Meta answers with a permission error,
 // returned as { error: 'permission' } so the app can ask to reconnect.
-// YouTube: read only (youtube.readonly). Replying would need the youtube.force-ssl scope.
+// YouTube: read only. With OAuth the comments API needs the youtube.force-ssl scope, even to read,
+// so comments are read with an API key (YOUTUBE_API_KEY, public data: public and unlisted videos).
+// Replying would need youtube.force-ssl.
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { GRAPH, pagesFor } from '../_shared/meta.ts';
-import { freshGoogleToken } from '../_shared/google.ts';
 import { PUBLISHERS, canAccessWorkspace, requireRole, resolveWorkspace } from '../_shared/workspace.ts';
 
 const corsHeaders = {
@@ -51,13 +52,13 @@ async function graph(path: string, token: string, init?: RequestInit): Promise<a
 }
 
 // deno-lint-ignore no-explicit-any
-async function youtube(path: string, token: string): Promise<any> {
-  const res = await fetch(`https://www.googleapis.com/youtube/v3/${path}`, { headers: { Authorization: `Bearer ${token}` } });
+async function youtube(path: string, key: string): Promise<any> {
+  const res = await fetch(`https://www.googleapis.com/youtube/v3/${path}&key=${encodeURIComponent(key)}`);
   const body = await res.json();
   if (body.error) {
     const reason = body.error.errors?.[0]?.reason ?? '';
     // Same codes as Meta's, so isPermissionError / isDeleted handle both
-    const code = res.status === 401 || /insufficientPermissions|forbidden/.test(reason) ? 10 : reason === 'videoNotFound' ? 100 : res.status;
+    const code = reason === 'videoNotFound' ? 100 : res.status;
     throw new MetaError(reason === 'videoNotFound' ? 'Video does not exist' : body.error.message, code);
   }
   return body;
@@ -125,16 +126,17 @@ function ytComment(id: string, c: any, channelId: string, url: string): Comment 
 }
 
 // deno-lint-ignore no-explicit-any
-async function listComments(admin: any, account: Row, row: Row): Promise<Comment[]> {
+async function listComments(_admin: any, account: Row, row: Row): Promise<Comment[]> {
   if (row.platform === 'youtube') {
-    const token = await freshGoogleToken(admin, account);
+    const key = Deno.env.get('YOUTUBE_API_KEY');
+    if (!key) throw new Error('YOUTUBE_API_KEY is not set');
     const videoId = String(row.platform_post_id);
     let body;
     try {
-      body = await youtube(`commentThreads?part=snippet,replies&videoId=${encodeURIComponent(videoId)}&maxResults=50&order=time&textFormat=plainText`, token);
+      body = await youtube(`commentThreads?part=snippet,replies&videoId=${encodeURIComponent(videoId)}&maxResults=50&order=time&textFormat=plainText`, key);
     } catch (e) {
-      // The owner turned comments off on this video
-      if (/disabled comments/i.test((e as Error).message)) return [];
+      // Comments turned off, or a private video (nobody else can comment on it)
+      if ((e as MetaError).code === 403) return [];
       throw e;
     }
     // deno-lint-ignore no-explicit-any
