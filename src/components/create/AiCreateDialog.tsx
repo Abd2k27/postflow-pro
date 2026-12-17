@@ -34,12 +34,18 @@ export function AiCreateDialog({
   onOpenChange,
   initialMode = 'ideas',
   initialInput,
+  context,
+  contextLabel,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   initialMode?: Mode;
   /** Sent right away when the dialog opens (e.g. a question typed on the dashboard). */
   initialInput?: string;
+  /** Page data sent with questions (Insights, Community), so answers are about the user's own numbers */
+  context?: string;
+  /** What that data is, shown above the chat */
+  contextLabel?: string;
 }) {
   const { t } = useTranslation();
   const ai = useAiCreate();
@@ -67,7 +73,7 @@ export function AiCreateDialog({
         const history = chat;
         setChat([...history, { role: 'user', text }]);
         setInput('');
-        const res = await ai.mutateAsync({ action: 'ask', text, history });
+        const res = await ai.mutateAsync({ action: 'ask', text, history, context });
         setChat([...history, { role: 'user', text }, { role: 'model', text: res.text ?? '' }]);
         setTimeout(() => chatEnd.current?.scrollIntoView({ behavior: 'smooth' }), 50);
       } else if (mode === 'ideas') {
@@ -198,6 +204,11 @@ export function AiCreateDialog({
               <Empty text={t('Say what the template is for. Parts to fill in are shown [in brackets].')} />
             ))}
 
+          {mode === 'ask' && context && contextLabel && (
+            <p className="mb-3 flex items-center gap-1.5 rounded-full bg-muted/70 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
+              <Sparkles className="h-3 w-3" /> {contextLabel}
+            </p>
+          )}
           {mode === 'ask' &&
             (chat.length ? (
               <div className="space-y-3">
