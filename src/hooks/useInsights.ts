@@ -5,7 +5,7 @@ import i18n from '@/i18n';
 import type { Platform, Post, PostMetrics } from '@/types/post';
 
 /** Channels whose likes / comments we can read (TikTok: once its video.list permission is granted). */
-export const INSIGHT_PLATFORMS: Platform[] = ['facebook', 'instagram', 'tiktok'];
+export const INSIGHT_PLATFORMS: Platform[] = ['facebook', 'instagram', 'tiktok', 'youtube'];
 
 export const interactions = (m?: PostMetrics | null) => (m ? m.likes + m.comments + (m.shares ?? 0) : 0);
 

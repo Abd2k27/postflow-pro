@@ -1,9 +1,12 @@
-// Community inbox: read the comments on published Facebook / Instagram posts and reply to them.
+// Community inbox: read the comments on published Facebook / Instagram / YouTube posts and reply to them.
 // - { action: 'list', ids: string[] }: comments of these platform_posts rows (at most 20)
 // - { action: 'reply', id, comment_id, message }: reply to a comment (editors and above)
 // Permissions: pages_read_engagement + pages_read_user_content + pages_manage_engagement (Facebook),
 // instagram_manage_comments (Instagram). Without them Meta answers with a permission error,
 // returned as { error: 'permission' } so the app can ask to reconnect.
+// YouTube: read only. With OAuth the comments API needs the youtube.force-ssl scope, even to read,
+// so comments are read with an API key (YOUTUBE_API_KEY, public data: public and unlisted videos).
+// Replying would need youtube.force-ssl.
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { GRAPH, pagesFor } from '../_shared/meta.ts';
@@ -16,7 +19,7 @@ const corsHeaders = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
-const SUPPORTED = ['facebook', 'instagram'];
+const SUPPORTED = ['facebook', 'instagram', 'youtube'];
 const MAX_POSTS = 20;
 
 export interface Comment {
@@ -26,8 +29,10 @@ export interface Comment {
   avatar?: string;
   created_at: string;
   likes?: number;
-  /** Written by the Page / Instagram account itself */
+  /** Written by the Page / Instagram account / YouTube channel itself */
   own?: boolean;
+  /** The comment on the network (YouTube: to reply there) */
+  url?: string;
   replies: Comment[];
 }
 
@@ -43,6 +48,19 @@ async function graph(path: string, token: string, init?: RequestInit): Promise<a
   const res = await fetch(`${GRAPH}/${path}${sep}access_token=${encodeURIComponent(token)}`, init);
   const body = await res.json();
   if (body.error) throw new MetaError(body.error.message, body.error.code);
+  return body;
+}
+
+// deno-lint-ignore no-explicit-any
+async function youtube(path: string, key: string): Promise<any> {
+  const res = await fetch(`https://www.googleapis.com/youtube/v3/${path}&key=${encodeURIComponent(key)}`);
+  const body = await res.json();
+  if (body.error) {
+    const reason = body.error.errors?.[0]?.reason ?? '';
+    // Same codes as Meta's, so isPermissionError / isDeleted handle both
+    const code = reason === 'videoNotFound' ? 100 : res.status;
+    throw new MetaError(reason === 'videoNotFound' ? 'Video does not exist' : body.error.message, code);
+  }
   return body;
 }
 
@@ -92,7 +110,45 @@ function igComment(c: any, igId: string): Comment {
   };
 }
 
-async function listComments(account: Row, row: Row): Promise<Comment[]> {
+// deno-lint-ignore no-explicit-any
+function ytComment(id: string, c: any, channelId: string, url: string): Comment {
+  return {
+    id,
+    text: c.textOriginal ?? c.textDisplay ?? '',
+    author: c.authorDisplayName ?? '',
+    avatar: c.authorProfileImageUrl,
+    created_at: c.publishedAt,
+    likes: c.likeCount,
+    own: !!channelId && c.authorChannelId?.value === channelId,
+    url,
+    replies: [],
+  };
+}
+
+// deno-lint-ignore no-explicit-any
+async function listComments(_admin: any, account: Row, row: Row): Promise<Comment[]> {
+  if (row.platform === 'youtube') {
+    const key = Deno.env.get('YOUTUBE_API_KEY');
+    if (!key) throw new Error('YOUTUBE_API_KEY is not set');
+    const videoId = String(row.platform_post_id);
+    let body;
+    try {
+      body = await youtube(`commentThreads?part=snippet,replies&videoId=${encodeURIComponent(videoId)}&maxResults=50&order=time&textFormat=plainText`, key);
+    } catch (e) {
+      // Comments turned off, or a private video (nobody else can comment on it)
+      if ((e as MetaError).code === 403) return [];
+      throw e;
+    }
+    // deno-lint-ignore no-explicit-any
+    return (body.items ?? []).map((t: any) => {
+      const watch = `https://www.youtube.com/watch?v=${videoId}&lc=${t.id}`;
+      const top = ytComment(t.id, t.snippet?.topLevelComment?.snippet ?? {}, account.platform_user_id, watch);
+      // deno-lint-ignore no-explicit-any
+      top.replies = (t.replies?.comments ?? []).map((r: any) => ytComment(r.id, r.snippet ?? {}, account.platform_user_id, watch));
+      top.replies.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+      return top;
+    });
+  }
   if (row.platform === 'facebook') {
     const { token, pageId } = await facebookToken(account, row);
     const fields = 'id,message,created_time,like_count,from{id,name,picture},comments.limit(25){id,message,created_time,like_count,from{id,name,picture}}';
@@ -156,7 +212,7 @@ serve(async (req) => {
 
     const { data: accounts } = await admin
       .from('social_accounts')
-      .select('id, platform, access_token, platform_user_id, username, avatar_url, platform_settings')
+      .select('id, platform, access_token, refresh_token, token_expires_at, platform_user_id, username, avatar_url, platform_settings')
       .eq('user_id', ownerId)
       .eq('connected', true)
       .in('platform', SUPPORTED);
@@ -170,6 +226,7 @@ serve(async (req) => {
       const row = rows?.[0];
       const message = String(body.message ?? '').trim();
       if (!row) return json({ error: 'Post not found' }, 404);
+      if (row.platform === 'youtube') return json({ error: 'Reply to YouTube comments on YouTube.' }, 400);
       if (!message || typeof body.comment_id !== 'string') return json({ error: 'Empty reply' }, 400);
       if (message.length > 2000) return json({ error: 'Reply too long' }, 400);
       const account = accountFor(row);
@@ -192,7 +249,7 @@ serve(async (req) => {
           return;
         }
         try {
-          result[row.id] = { comments: await listComments(account, row) };
+          result[row.id] = { comments: await listComments(admin, account, row) };
         } catch (e) {
           console.error('comments', row.platform, (e as Error).message);
           // detail: Meta's own message, to diagnose (never contains tokens)

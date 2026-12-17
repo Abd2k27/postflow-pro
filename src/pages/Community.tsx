@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { format, formatDistanceToNow } from '@/lib/dates';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertCircle, AtSign, Columns2, CornerDownRight, Heart, List, Lock, MessageCircle, MessagesSquare, RefreshCw, Send } from 'lucide-react';
+import { AlertCircle, AtSign, Columns2, CornerDownRight, ExternalLink, Heart, List, Lock, MessageCircle, MessagesSquare, RefreshCw, Send } from 'lucide-react';
 import { DashboardLayout } from '@/components/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -19,7 +19,9 @@ import { cn } from '@/lib/utils';
 import { PLATFORM_CONFIG, type Platform, type PlatformPost, type Post } from '@/types/post';
 
 /** Channels whose comments we can expose today. TikTok comments need the separate TikTok API for Business (Business accounts only). */
-const COMMUNITY_PLATFORMS: Platform[] = ['facebook', 'instagram'];
+const COMMUNITY_PLATFORMS: Platform[] = ['facebook', 'instagram', 'youtube'];
+/** Read only: replying would need another YouTube permission (youtube.force-ssl), so we link to the comment. */
+const READ_ONLY_PLATFORMS: Platform[] = ['youtube'];
 
 function SupportedChannels() {
   const { t } = useTranslation();
@@ -79,8 +81,17 @@ const commentable = (post: Post, channel: Platform | 'all') =>
   );
 
 function Avatar({ comment }: { comment: Comment }) {
-  return comment.avatar ? (
-    <img src={comment.avatar} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
+  // Google (YouTube) avatars refuse requests sent with a referrer from another site; a link that no
+  // longer works falls back to the initial.
+  const [broken, setBroken] = useState(false);
+  return comment.avatar && !broken ? (
+    <img
+      src={comment.avatar}
+      alt=""
+      referrerPolicy="no-referrer"
+      onError={() => setBroken(true)}
+      className="h-8 w-8 shrink-0 rounded-full object-cover"
+    />
   ) : (
     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-pastel-lilac text-xs font-semibold uppercase">
       {comment.author.slice(0, 1) || '?'}
@@ -165,10 +176,18 @@ function CommentCard({
                 <Heart className="h-3 w-3" /> {comment.likes}
               </span>
             )}
-            {canReply && (
-              <button onClick={() => setReplyingTo(replying ? null : comment.id)} className="font-semibold hover:text-foreground">
-                {replying ? t('Cancel') : t('Reply')}
-              </button>
+            {READ_ONLY_PLATFORMS.includes(platform) ? (
+              comment.url && (
+                <a href={comment.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 font-semibold hover:text-foreground">
+                  {t('Reply on {{network}}', { network: PLATFORM_CONFIG[platform].label })} <ExternalLink className="h-3 w-3" />
+                </a>
+              )
+            ) : (
+              canReply && (
+                <button onClick={() => setReplyingTo(replying ? null : comment.id)} className="font-semibold hover:text-foreground">
+                  {replying ? t('Cancel') : t('Reply')}
+                </button>
+              )
             )}
           </div>
 
@@ -330,7 +349,7 @@ function AllComments({ posts, channel, canReply }: { posts: Post[]; channel: Pla
         {isLoading ? (
           [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full rounded-2xl" />)
         ) : threads.length === 0 ? (
-          !error && collectErrors(posts, data, channel).every((e) => e.error === 'deleted') && <NoComments text={t('Comments on your Facebook and Instagram posts will show up here, in a single inbox.')} />
+          !error && collectErrors(posts, data, channel).every((e) => e.error === 'deleted') && <NoComments text={t('Comments on your Facebook, Instagram and YouTube posts will show up here, in a single inbox.')} />
         ) : (
           threads.map(({ c, pp, post }) => (
             <CommentCard
