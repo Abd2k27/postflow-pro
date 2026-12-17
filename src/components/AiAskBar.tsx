@@ -48,7 +48,7 @@ export function AiAskBar({
   ];
 
   return (
-    <div className={cn('w-full max-w-md space-y-2', className)}>
+    <div className={cn('w-full max-w-2xl space-y-2', className)}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -76,7 +76,7 @@ export function AiAskBar({
           <ArrowUp className="h-4 w-4" />
         </button>
       </form>
-      <div className="flex flex-wrap justify-end gap-1.5">
+      <div className="flex flex-wrap gap-1.5 pl-1">
         {shortcuts.map((s) => (
           <button
             key={s.label}

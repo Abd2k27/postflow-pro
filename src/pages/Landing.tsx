@@ -16,7 +16,10 @@ import {
   Check,
   CheckCircle2,
   Image as ImageIcon,
+  Link2,
   Lock,
+  MessagesSquare,
+  Repeat,
   Sparkles,
   Users,
 } from 'lucide-react';
@@ -35,7 +38,7 @@ const LIVE: { id: Platform; name: string }[] = [
 const faqs = [
   {
     q: 'Which platforms are supported?',
-    a: 'Facebook Pages, Instagram professional accounts (Business or Creator) and TikTok. X and YouTube Shorts are on the way.',
+    a: 'Facebook Pages, Instagram professional accounts (Business or Creator), TikTok, LinkedIn and YouTube (videos and Shorts). X is on the way.',
   },
   {
     q: 'Can I post to a personal Facebook profile or a personal Instagram account?',
@@ -230,10 +233,13 @@ const pillars = [
   },
 ];
 
-const upcoming = [
-  { icon: Sparkles, title: 'AI Assistant', text: 'Draft, rewrite and adapt captions for each platform.', bg: 'bg-pastel-peach' },
-  { icon: BarChart3, title: 'Post insights', text: 'Likes and comments for every post, in one view.', bg: 'bg-pastel-lilac' },
-  { icon: Users, title: 'Team workspace', text: 'Invite teammates, review and approve posts together.', bg: 'bg-pastel-teal' },
+const more = [
+  { icon: Sparkles, title: 'AI Assistant', text: 'Post ideas, captions adapted to each network, and answers about your own statistics and comments.', bg: 'bg-pastel-peach' },
+  { icon: BarChart3, title: 'Insights', text: 'Likes, comments, reach and views of every post, follower growth per channel, and your best days and times.', bg: 'bg-pastel-lilac' },
+  { icon: MessagesSquare, title: 'Community inbox', text: 'Facebook, Instagram and YouTube comments in one place. Reply, assign, leave notes for the team and track your response time.', bg: 'bg-pastel-mint' },
+  { icon: Repeat, title: 'Autolists', text: 'Lists of posts that publish themselves on your schedule, start over when finished, or fill up from your blog’s RSS feed.', bg: 'bg-pastel-sun' },
+  { icon: Users, title: 'Team workspace', text: 'Invite teammates with the right role, submit posts for approval and follow weekly goals together.', bg: 'bg-pastel-teal' },
+  { icon: Link2, title: 'Link in bio and short links', text: 'A simple bio page for your links, and short links to share in your posts.', bg: 'bg-pastel-sky' },
 ];
 
 /* Floating channel tiles around the hero */
@@ -347,9 +353,9 @@ export default function Landing() {
             ))}
           </div>
 
-          <h3 className="mt-20 text-center text-3xl font-semibold tracking-tight">{t('…and more on the way')}</h3>
-          <div className="mt-8 grid gap-6 md:grid-cols-3">
-            {upcoming.map((u) => (
+          <h3 className="mt-20 text-center text-3xl font-semibold tracking-tight">{t('…and much more')}</h3>
+          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {more.map((u) => (
               <div key={u.title} className="overflow-hidden rounded-[1.5rem] border border-border/80 bg-card">
                 <div className={cn('flex h-28 items-center justify-center', u.bg)}>
                   <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-card shadow-soft">
@@ -357,10 +363,7 @@ export default function Landing() {
                   </span>
                 </div>
                 <div className="p-6">
-                  <div className="flex items-center gap-2">
-                    <h4 className="font-semibold">{t(u.title)}</h4>
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{t('Coming soon')}</span>
-                  </div>
+                  <h4 className="font-semibold">{t(u.title)}</h4>
                   <p className="mt-2 text-sm text-muted-foreground">{t(u.text)}</p>
                 </div>
               </div>
@@ -431,7 +434,7 @@ export default function Landing() {
                 <span className="text-muted-foreground">{t('during early access')}</span>
               </p>
               <ul className="mt-8 space-y-3 text-sm">
-                {['Facebook, Instagram & TikTok', 'Up to 5 social accounts', 'Publish now or schedule', 'Calendar & media library', 'Email support'].map((f) => (
+                {['Facebook, Instagram, TikTok, LinkedIn & YouTube', 'Up to 5 social accounts', 'Publish now, schedule or use autolists', 'AI Assistant, insights & comments inbox', 'Calendar & media library', 'Email support'].map((f) => (
                   <li key={f} className="flex items-center gap-3"><Check className="h-4 w-4" /> {t(f)}</li>
                 ))}
               </ul>
@@ -444,7 +447,7 @@ export default function Landing() {
               <h3 className="mt-5 text-lg font-semibold">{t('Pro')}</h3>
               <p className="mt-2 text-5xl font-semibold tracking-tight text-muted-foreground/50">{t('Soon')}</p>
               <ul className="mt-8 space-y-3 text-sm text-muted-foreground">
-                {['More social accounts and posts', 'Several accounts per network', 'Priority support'].map((f) => (
+                {['More social accounts and posts', 'Bigger teams', 'Priority support'].map((f) => (
                   <li key={f} className="flex items-center gap-3"><Check className="h-4 w-4" /> {t(f)}</li>
                 ))}
               </ul>

@@ -220,7 +220,6 @@ export default function Insights() {
         </div>
 
         <AiAskBar
-          className="max-w-2xl"
           context={aiContext}
           contextLabel={t('Answers use the statistics of the last {{count}} days shown on Insights.', { count: range })}
           placeholder={t('Ask the AI Assistant about your statistics…')}

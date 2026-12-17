@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { format, formatDistanceToNow } from '@/lib/dates';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertCircle, AtSign, Columns2, CornerDownRight, ExternalLink, Heart, List, Lock, MessageCircle, MessagesSquare, RefreshCw, Send } from 'lucide-react';
+import { AlertCircle, AtSign, Clock, Columns2, CornerDownRight, ExternalLink, Heart, Inbox, List, Lock, MessageCircle, MessageSquareReply, MessagesSquare, RefreshCw, Send } from 'lucide-react';
 import { DashboardLayout } from '@/components/DashboardLayout';
 import { AiAskBar } from '@/components/AiAskBar';
 import { Button } from '@/components/ui/button';
@@ -15,6 +16,17 @@ import { useAccounts } from '@/hooks/useAccounts';
 import { usePreferences } from '@/hooks/useWorkspace';
 import { useComments, useReplyToComment, type Comment, type CommentsResult } from '@/hooks/useComments';
 import { useCurrentWorkspace } from '@/contexts/WorkspaceContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { CommentTeamTools } from '@/components/community/CommentTeamTools';
+import {
+  commentStatus,
+  matchesFilter,
+  responseStats,
+  stateKey,
+  useCommentStates,
+  type CommentFilter,
+  type ResponseStats,
+} from '@/hooks/useCommentStates';
 import { postDate } from '@/lib/postDate';
 import { cn } from '@/lib/utils';
 import { PLATFORM_CONFIG, type Platform, type PlatformPost, type Post } from '@/types/post';
@@ -211,6 +223,7 @@ function CommentCard({
           )}
 
           {replying && <ReplyBox platformPostId={platformPostId} comment={comment} onDone={() => setReplyingTo(null)} />}
+          {!comment.own && <CommentTeamTools comment={comment} platform={platform} platformPostId={platformPostId} />}
         </div>
       </div>
     </div>
@@ -265,6 +278,18 @@ function collectErrors(posts: Post[], data: CommentsResult | undefined, channel:
   return out;
 }
 
+/** Keeps the comments that match the status filter. */
+function useFiltered<T extends { c: Comment; pp: { platform: Platform } }>(threads: T[], filter: CommentFilter) {
+  const { data: states } = useCommentStates();
+  const { user } = useAuth();
+  return threads.filter(({ c, pp }) => matchesFilter(filter, c, states?.get(stateKey(pp.platform, c.id)), user?.id));
+}
+
+function NoMatch() {
+  const { t } = useTranslation();
+  return <p className="py-10 text-center text-sm text-muted-foreground">{t('No comment matches this filter.')}</p>;
+}
+
 function NoComments({ text }: { text: string }) {
   const { t } = useTranslation();
   return (
@@ -279,13 +304,14 @@ function NoComments({ text }: { text: string }) {
 }
 
 /** Comments of one post, on each of its Facebook / Instagram channels. */
-function PostComments({ post, channel, canReply }: { post: Post; channel: Platform | 'all'; canReply: boolean }) {
+function PostComments({ post, channel, canReply, filter }: { post: Post; channel: Platform | 'all'; canReply: boolean; filter: CommentFilter }) {
   const { t } = useTranslation();
   const channels = commentable(post, channel);
   const { data, isLoading, isFetching, refetch, error } = useComments(channels.map((pp) => pp.id));
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const threads = channels.flatMap((pp) => (data?.[pp.id]?.comments ?? []).map((c) => ({ c, pp })));
   threads.sort((a, b) => new Date(b.c.created_at).getTime() - new Date(a.c.created_at).getTime());
+  const shown = useFiltered(threads, filter);
 
   return (
     <div className="space-y-3 p-4">
@@ -307,8 +333,10 @@ function PostComments({ post, channel, canReply }: { post: Post; channel: Platfo
         </div>
       ) : threads.length === 0 ? (
         !error && collectErrors([post], data, channel).length === 0 && <NoComments text={t('When people comment on this post, their comments will show up here and you can reply without leaving PostFlow Pro.')} />
+      ) : shown.length === 0 ? (
+        <NoMatch />
       ) : (
-        threads.map(({ c, pp }) => (
+        shown.map(({ c, pp }) => (
           <CommentCard
             key={c.id}
             comment={c}
@@ -325,7 +353,7 @@ function PostComments({ post, channel, canReply }: { post: Post; channel: Platfo
 }
 
 /** Latest comments across the most recent posts. */
-function AllComments({ posts, channel, canReply }: { posts: Post[]; channel: Platform | 'all'; canReply: boolean }) {
+function AllComments({ posts, channel, canReply, filter }: { posts: Post[]; channel: Platform | 'all'; canReply: boolean; filter: CommentFilter }) {
   const { t } = useTranslation();
   // The 20 most recent channel posts
   const channels = posts.flatMap((p) => commentable(p, channel).map((pp) => ({ pp, post: p }))).slice(0, 20);
@@ -333,6 +361,7 @@ function AllComments({ posts, channel, canReply }: { posts: Post[]; channel: Pla
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const threads = channels.flatMap(({ pp, post }) => (data?.[pp.id]?.comments ?? []).map((c) => ({ c, pp, post })));
   threads.sort((a, b) => new Date(b.c.created_at).getTime() - new Date(a.c.created_at).getTime());
+  const shown = useFiltered(threads, filter);
 
   return (
     <div className="h-full overflow-y-auto">
@@ -351,8 +380,10 @@ function AllComments({ posts, channel, canReply }: { posts: Post[]; channel: Pla
           [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full rounded-2xl" />)
         ) : threads.length === 0 ? (
           !error && collectErrors(posts, data, channel).every((e) => e.error === 'deleted') && <NoComments text={t('Comments on your Facebook, Instagram and YouTube posts will show up here, in a single inbox.')} />
+        ) : shown.length === 0 ? (
+          <NoMatch />
         ) : (
-          threads.map(({ c, pp, post }) => (
+          shown.map(({ c, pp, post }) => (
             <CommentCard
               key={c.id}
               comment={c}
@@ -404,6 +435,96 @@ function PostItem({ post, active, onClick }: { post: Post; active: boolean; onCl
   );
 }
 
+function formatDelay(ms: number, t: TFunction) {
+  const min = Math.round(ms / 60000);
+  if (min < 60) return t('{{count}} min', { count: Math.max(1, min) });
+  const h = Math.round(min / 60);
+  if (h < 48) return t('{{count}} h', { count: h });
+  return t('{{count}} days', { count: Math.round(h / 24) });
+}
+
+const FILTERS: { id: CommentFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'todo', label: 'To handle' },
+  { id: 'replied', label: 'Replied' },
+  { id: 'done', label: 'Done' },
+  { id: 'mine', label: 'Assigned to me' },
+];
+
+/** Response figures and status filters of the team. */
+function TeamBar({
+  stats,
+  counts,
+  filter,
+  setFilter,
+  loading,
+}: {
+  stats: ResponseStats;
+  counts: Record<CommentFilter, number>;
+  filter: CommentFilter;
+  setFilter: (f: CommentFilter) => void;
+  loading: boolean;
+}) {
+  const { t } = useTranslation();
+  const tiles = [
+    {
+      icon: Inbox,
+      label: t('To handle'),
+      value: loading ? '…' : String(stats.todo),
+      hint: stats.oldestTodo ? t('Oldest: {{date}}', { date: formatDistanceToNow(new Date(stats.oldestTodo), { addSuffix: true }) }) : t('All caught up'),
+      tone: 'bg-pastel-sun text-amber-900 dark:text-amber-200',
+    },
+    {
+      icon: MessageSquareReply,
+      label: t('Response rate'),
+      value: loading || stats.rate === null ? '–' : `${Math.round(stats.rate * 100)} %`,
+      hint: t('{{replied}} of {{total}} comments', { replied: stats.replied, total: stats.total }),
+      tone: 'bg-pastel-mint text-emerald-900 dark:text-emerald-200',
+    },
+    {
+      icon: Clock,
+      label: t('Average response time'),
+      value: loading || stats.avgResponseMs === null ? '–' : formatDelay(stats.avgResponseMs, t),
+      hint: t('Time to your first reply'),
+      tone: 'bg-pastel-sky text-sky-900 dark:text-sky-200',
+    },
+  ];
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap gap-1.5">
+        {FILTERS.map((f) => (
+          <button
+            key={f.id}
+            onClick={() => setFilter(f.id)}
+            className={cn(
+              'flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
+              filter === f.id ? 'border-foreground bg-foreground text-background' : 'border-border text-muted-foreground hover:text-foreground'
+            )}
+          >
+            {t(f.label)}
+            {!loading && <span className={cn('rounded-full px-1.5 text-[10px]', filter === f.id ? 'bg-background/20' : 'bg-muted')}>{counts[f.id]}</span>}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2" title={t('Over the comments of your 20 latest posts')}>
+        {tiles.map((k) => (
+          <div key={k.label} className="flex items-center gap-2.5 rounded-2xl border border-border/80 bg-card px-3 py-2 shadow-soft">
+            <span className={cn('flex h-7 w-7 items-center justify-center rounded-full', k.tone)}>
+              <k.icon className="h-3.5 w-3.5" />
+            </span>
+            <div>
+              <p className="text-[10px] text-muted-foreground">{k.label}</p>
+              <p className="text-sm font-semibold leading-tight">
+                {k.value} <span className="text-[10px] font-normal text-muted-foreground">{k.hint}</span>
+              </p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function Community() {
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -412,6 +533,9 @@ export default function Community() {
   const view = params.get('view') === 'list' ? 'list' : 'posts';
   const [channel, setChannel] = useState<Platform | 'all'>('all');
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<CommentFilter>('all');
+  const { data: states } = useCommentStates();
+  const { user } = useAuth();
 
   const { data: posts, isLoading } = usePosts();
   const { data: accounts } = useAccounts();
@@ -448,8 +572,34 @@ export default function Community() {
       const replies = c.replies.map((r) => `${r.own ? 'Reply from the account owner' : `Reply from ${r.author || 'someone'}`}: "${one(r.text, 200)}"`).join(' | ');
       return `- ${PLATFORM_CONFIG[pp.platform].label}, on "${one(post.caption || 'Untitled post', 80)}", ${c.author || 'someone'} (${c.created_at.slice(0, 10)}${c.likes ? `, ${c.likes} likes` : ''}): "${one(c.text, 300)}"${c.own ? ' [written by the account owner]' : ''}${replies ? ` -> ${replies}` : ' -> no reply yet'}`;
     });
-    return [`Latest comments on the user's posts (${threads.length} comments on ${aiChannels.length} channel posts):`, ...lines].join('\n');
-  }, [aiChannels, aiComments]);
+    const s = responseStats(threads.map(({ c, pp }) => ({ c, platform: pp.platform })), states);
+    return [
+      `Latest comments on the user's posts (${threads.length} comments on ${aiChannels.length} channel posts):`,
+      `Team follow-up: ${s.todo} to handle, ${s.replied} replied` +
+        (s.rate !== null ? `, response rate ${Math.round(s.rate * 100)}%` : '') +
+        (s.avgResponseMs !== null ? `, average response time ${Math.round(s.avgResponseMs / 60000)} minutes` : '') +
+        '.',
+      ...lines,
+    ].join('\n');
+  }, [aiChannels, aiComments, states]);
+
+  // Response figures and filter counts, over the latest comments
+  const items = useMemo(
+    () => aiChannels.flatMap(({ pp }) => (aiComments?.[pp.id]?.comments ?? []).map((c) => ({ c, platform: pp.platform }))),
+    [aiChannels, aiComments]
+  );
+  const stats = useMemo(() => responseStats(items, states), [items, states]);
+  const counts = useMemo(() => {
+    const out: Record<CommentFilter, number> = { all: 0, todo: 0, replied: 0, done: 0, mine: 0 };
+    for (const { c, platform } of items) {
+      if (c.own) continue;
+      const st = states?.get(stateKey(platform, c.id));
+      out.all++;
+      out[commentStatus(c, st)]++;
+      if (user && st?.assignedTo === user.id) out.mine++;
+    }
+    return out;
+  }, [items, states, user]);
 
   return (
     <DashboardLayout>
@@ -458,18 +608,6 @@ export default function Community() {
           <h1 className="flex items-center gap-2.5 text-2xl font-semibold sm:text-3xl">
             <MessagesSquare className="h-6 w-6" /> {t('Community')}
           </h1>
-          {tab === 'comments' && (
-            <AiAskBar
-              className="ml-auto"
-              context={aiContext}
-              contextLabel={t('Answers use the latest comments shown in Community.')}
-              placeholder={t('Ask the AI Assistant about your comments…')}
-              questions={[
-                { label: t('Summarize the comments'), question: t('Summarize what people say in my latest comments.') },
-                { label: t('Which ones need a reply?'), question: t('Which comments still need a reply, and what could I answer?') },
-              ]}
-            />
-          )}
           {tab === 'comments' && (
             <div className="flex rounded-full border border-border bg-card p-0.5">
               {[
@@ -490,6 +628,18 @@ export default function Community() {
             </div>
           )}
         </div>
+
+        {tab === 'comments' && (
+          <AiAskBar
+            context={aiContext}
+            contextLabel={t('Answers use the latest comments shown in Community.')}
+            placeholder={t('Ask the AI Assistant about your comments…')}
+            questions={[
+              { label: t('Summarize the comments'), question: t('Summarize what people say in my latest comments.') },
+              { label: t('Which ones need a reply?'), question: t('Which comments still need a reply, and what could I answer?') },
+            ]}
+          />
+        )}
 
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border/80">
           <div className="flex gap-5">
@@ -528,6 +678,10 @@ export default function Community() {
           </div>
         </div>
 
+        {tab === 'comments' && connected.length > 0 && sent.length > 0 && (
+          <TeamBar stats={stats} counts={counts} filter={filter} setFilter={setFilter} loading={!aiComments} />
+        )}
+
         <div className="min-h-0 flex-1 overflow-hidden rounded-3xl border border-border/80 bg-muted/40">
           {isLoading ? (
             <Skeleton className="h-full w-full" />
@@ -559,7 +713,7 @@ export default function Community() {
           ) : sent.length === 0 ? (
             <NoComments text={t('Publish a post on Facebook or Instagram: its comments will show up here.')} />
           ) : view === 'list' ? (
-            <AllComments posts={sent} channel={channel} canReply={can.publish} />
+            <AllComments posts={sent} channel={channel} canReply={can.publish} filter={filter} />
           ) : (
             <div className="grid h-full md:grid-cols-[300px_minmax(0,1fr)]">
               <aside className="min-h-0 overflow-y-auto border-r border-border/80 p-2">
@@ -583,7 +737,7 @@ export default function Community() {
                   </div>
                 )}
                 <div className="min-h-0 flex-1 overflow-y-auto">
-                  {active && <PostComments key={active.id} post={active} channel={channel} canReply={can.publish} />}
+                  {active && <PostComments key={active.id} post={active} channel={channel} canReply={can.publish} filter={filter} />}
                 </div>
               </section>
             </div>
