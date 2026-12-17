@@ -69,6 +69,8 @@ export interface Post {
   tagIds: string[];
   /** Team member who wrote the post (null for older posts). */
   createdBy: string | null;
+  /** Made by an autolist */
+  autolistId?: string | null;
   platformPosts: PlatformPost[];
   scheduledAt?: string;
   createdAt: string;
