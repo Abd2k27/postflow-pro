@@ -49,6 +49,18 @@ serve(async (req) => {
             body: new URLSearchParams({ token: account.access_token }),
           });
         }
+        if (account.platform === 'tiktok') {
+          // Removes PostFlow Pro from the user's TikTok authorized apps
+          await fetch('https://open.tiktokapis.com/v2/oauth/revoke/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({
+              client_key: Deno.env.get('TIKTOK_CLIENT_KEY')!,
+              client_secret: Deno.env.get('TIKTOK_CLIENT_SECRET')!,
+              token: account.access_token,
+            }),
+          });
+        }
         if (account.platform === 'youtube') {
           // Revoking the refresh token removes PostFlow Pro from the user's Google account
           await fetch('https://oauth2.googleapis.com/revoke', {
@@ -57,7 +69,7 @@ serve(async (req) => {
             body: new URLSearchParams({ token: account.refresh_token || account.access_token }),
           });
         }
-        // Other platforms (Meta, TikTok, LinkedIn): tokens are cleared below
+        // Other platforms (Meta, LinkedIn): tokens are cleared below
       } catch {
         // Token revocation is best-effort
       }
