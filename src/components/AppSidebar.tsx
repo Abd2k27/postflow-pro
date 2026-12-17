@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Home, CalendarDays, Image, Settings, Plus, Lightbulb, MessagesSquare, X, BarChart3, Repeat } from 'lucide-react';
+import { Home, CalendarDays, Image, Settings, Plus, Lightbulb, MessagesSquare, X, BarChart3, Repeat, BellRing } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink } from '@/components/NavLink';
 import { Link, useNavigate } from 'react-router-dom';
@@ -26,6 +26,7 @@ import { cn } from '@/lib/utils';
 import { useComposer } from '@/components/composer/ComposerContext';
 import { planName } from '@/lib/plans';
 import { channelLabel } from '@/lib/channels';
+import { useAwaitingPosts } from '@/hooks/useReminders';
 
 const navItems = [
   { title: 'Home', url: '/dashboard', icon: Home },
@@ -51,6 +52,8 @@ export function AppSidebar() {
   const { data: stats } = useStats();
   const { data: accounts } = useAccounts();
   const connected = accounts?.filter((a) => a.connected) ?? [];
+  const awaiting = useAwaitingPosts().length;
+  const hasReminders = connected.some((a) => a.connectionMode === 'reminder');
   // Onboarding progress counts networks (Facebook, Instagram, TikTok), not accounts
   const networks = new Set(connected.map((a) => a.platform)).size;
   const [hideProgress, setHideProgress] = useState(() => localStorage.getItem('pf:hide-channel-progress') === '1');
@@ -93,6 +96,24 @@ export function AppSidebar() {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
+              {(hasReminders || awaiting > 0) && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild tooltip={t('To publish')}>
+                    <NavLink to="/to-publish" className={itemClass} activeClassName={activeClass}>
+                      <span className="relative shrink-0">
+                        <BellRing className="h-4 w-4" />
+                        {collapsed && awaiting > 0 && <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-destructive" />}
+                      </span>
+                      {!collapsed && <span className="flex-1">{t('To publish')}</span>}
+                      {!collapsed && awaiting > 0 && (
+                        <span className="rounded-full bg-destructive px-1.5 py-0.5 text-[10px] font-bold leading-none text-destructive-foreground">
+                          {awaiting}
+                        </span>
+                      )}
+                    </NavLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

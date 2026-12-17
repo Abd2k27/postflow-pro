@@ -81,8 +81,8 @@ export default function Insights() {
   const { data: accounts } = useAccounts();
   const refresh = useRefreshMetrics();
 
-  const connectedInsight = (accounts ?? []).filter((a) => a.connected && INSIGHT_PLATFORMS.includes(a.platform));
-  const followerAccounts = useMemo(() => (accounts ?? []).filter((a) => a.connected && FOLLOWER_PLATFORMS.includes(a.platform)), [accounts]);
+  const connectedInsight = (accounts ?? []).filter((a) => a.connected && a.connectionMode !== 'reminder' && INSIGHT_PLATFORMS.includes(a.platform));
+  const followerAccounts = useMemo(() => (accounts ?? []).filter((a) => a.connected && a.connectionMode !== 'reminder' && FOLLOWER_PLATFORMS.includes(a.platform)), [accounts]);
   const { data: followerCounts, isLoading: followersLoading } = useFollowerCounts(range, followerAccounts);
   const growth = useMemo(() => growthByChannel(followerAccounts, followerCounts), [followerAccounts, followerCounts]);
 

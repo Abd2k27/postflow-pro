@@ -90,7 +90,7 @@ function Illustration() {
 const commentable = (post: Post, channel: Platform | 'all') =>
   post.platformPosts.filter(
     (pp): pp is PlatformPost & { id: string } =>
-      !!pp.id && pp.status === 'published' && COMMUNITY_PLATFORMS.includes(pp.platform) && (channel === 'all' || pp.platform === channel)
+      !!pp.id && pp.status === 'published' && !!pp.platformPostId && COMMUNITY_PLATFORMS.includes(pp.platform) && (channel === 'all' || pp.platform === channel)
   );
 
 function Avatar({ comment }: { comment: Comment }) {
@@ -540,7 +540,8 @@ export default function Community() {
   const { data: posts, isLoading } = usePosts();
   const { data: accounts } = useAccounts();
   const { can } = useCurrentWorkspace();
-  const connected = (accounts ?? []).filter((a) => a.connected && COMMUNITY_PLATFORMS.includes(a.platform));
+  // Reminder channels are published by hand: PostFlow Pro cannot read their comments
+  const connected = (accounts ?? []).filter((a) => a.connected && a.connectionMode !== 'reminder' && COMMUNITY_PLATFORMS.includes(a.platform));
 
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -553,7 +554,7 @@ export default function Community() {
       (posts ?? [])
         .filter((p) =>
           p.platformPosts.some(
-            (pp) => COMMUNITY_PLATFORMS.includes(pp.platform) && pp.status === 'published' && (channel === 'all' || pp.platform === channel)
+            (pp) => COMMUNITY_PLATFORMS.includes(pp.platform) && pp.status === 'published' && !!pp.platformPostId && (channel === 'all' || pp.platform === channel)
           )
         )
         .sort((a, b) => postDate(b).getTime() - postDate(a).getTime()),

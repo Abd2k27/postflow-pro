@@ -6,6 +6,8 @@ import { publishLinkedInPost, type LinkedInMedia } from '../_shared/linkedin.ts'
 import { fetchTikTokPublishStatus, tiktokError } from '../_shared/tiktok.ts';
 import { PUBLISHERS, workspaceRole } from '../_shared/workspace.ts';
 import { freshGoogleToken } from '../_shared/google.ts';
+import { sendPush, workspacePublishers } from '../_shared/push.ts';
+import { rollupPostStatus } from '../_shared/postStatus.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -85,6 +87,15 @@ serve(async (req) => {
           await supabaseAdmin.from('platform_posts').update({ status: 'failed', error_message: message }).eq('id', pp.id);
           return { platform: pp.platform, success: false, error: message };
         }
+        // Reminder channels (no API access, e.g. an Instagram personal account): the team publishes
+        // it by hand from the "To publish" page, then confirms it.
+        if (account.connection_mode === 'reminder') {
+          await supabaseAdmin
+            .from('platform_posts')
+            .update({ status: 'awaiting_confirmation', error_message: null })
+            .eq('id', pp.id);
+          return { platform: pp.platform, success: true, reminder: true, username: account.username as string | null };
+        }
         // The publishers read this channel's own settings and text
         const channelPost = { ...post, platform_posts: [pp] };
 
@@ -147,16 +158,25 @@ serve(async (req) => {
 
     // Overall status from every channel of the post, including ones sent earlier.
     // TikTok may still be processing: tiktok-post-status finalizes the post later.
-    const { data: rows } = await supabaseAdmin.from('platform_posts').select('status').eq('post_id', post_id);
-    const statuses: string[] = (rows ?? []).map((r: any) => r.status);
-    const ok = statuses.filter((s) => s === 'published').length;
-    const failed = statuses.filter((s) => s === 'failed').length;
-    const inFlight = statuses.length - ok - failed;
-    const finalStatus = inFlight > 0
-      ? (failed > 0 ? 'partial' : 'publishing')
-      : ok === statuses.length ? 'published' : ok === 0 ? 'failed' : 'partial';
+    // Reminder channels keep the post in the queue until someone confirms they published it.
+    const finalStatus = await rollupPostStatus(supabaseAdmin, post_id);
 
-    await supabaseAdmin.from('posts').update({ status: finalStatus }).eq('id', post_id);
+    // Reminders: one notification on the phones of everyone who may publish in this workspace
+    const reminders = outcomes.filter((o: any) => o.reminder);
+    if (reminders.length) {
+      const names = reminders.map((o: any) => (o.username ? `${PLATFORM_LABELS[o.platform] ?? o.platform} @${String(o.username).replace(/^@/, '')}` : PLATFORM_LABELS[o.platform] ?? o.platform));
+      const snippet = String(post.caption ?? '').replace(/\s+/g, ' ').slice(0, 90);
+      try {
+        await sendPush(supabaseAdmin, await workspacePublishers(supabaseAdmin, post.user_id), (lang) => ({
+          title: lang === 'fr' ? `⏰ À publier : ${names.join(', ')}` : `⏰ Time to post: ${names.join(', ')}`,
+          body: snippet || (lang === 'fr' ? 'Ton post est prêt. Appuie pour le publier.' : 'Your post is ready. Tap to publish it.'),
+          url: `/publish/${post_id}`,
+          tag: `post-${post_id}`,
+        }));
+      } catch (err) {
+        console.error('reminder push failed', err);
+      }
+    }
 
     return new Response(JSON.stringify({ status: finalStatus, results: outcomes }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -168,6 +188,10 @@ serve(async (req) => {
     });
   }
 });
+
+const PLATFORM_LABELS: Record<string, string> = {
+  instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', twitter: 'X', youtube: 'YouTube', linkedin: 'LinkedIn',
+};
 
 async function publishToTwitter(post: any, account: any): Promise<string> {
   const caption = textFor(post, 'twitter');

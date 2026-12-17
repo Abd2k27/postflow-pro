@@ -35,3 +35,9 @@
   from = "/*"
   to = "/index.html"
   status = 200
+
+# The service worker (publish reminders) must always be fetched fresh
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
