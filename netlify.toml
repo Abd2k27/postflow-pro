@@ -1,6 +1,9 @@
 [build]
   command = "npm run build"
   publish = "dist"
+  # Pas de prévisualisation pour les pull requests : chaque build consomme des crédits.
+  # Netlify annule le build quand cette commande renvoie 0.
+  ignore = "test \"$CONTEXT\" = \"deploy-preview\""
 
 # VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY sont des valeurs publiques (clé "anon",
 # protégée par les politiques RLS) que Vite intègre volontairement dans le bundle client.
