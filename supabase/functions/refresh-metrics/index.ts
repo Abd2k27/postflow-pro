@@ -4,6 +4,7 @@
 // Reach / views need read_insights (Facebook) and instagram_manage_insights (Instagram): without
 // them (connections made before they were requested) they are simply left out.
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { fetchTikTokPublishStatus } from '../_shared/tiktok.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { GRAPH, pagesFor, type MetaPage } from '../_shared/meta.ts';
 import { resolveWorkspace } from '../_shared/workspace.ts';
@@ -212,6 +213,15 @@ serve(async (req) => {
             if (!pagesByAccount.has(account.id)) pagesByAccount.set(account.id, await pagesFor(account).catch(() => []));
             metrics = await facebookMetrics(r.platform_post_id, r.metadata?.page_id, pagesByAccount.get(account.id)!);
           } else if (r.platform === 'tiktok') {
+            // Private ("Only me") posts keep their publish_id: TikTok only gives the video id once
+            // the video is public, so look it up again and save it.
+            if (!/^\d+$/.test(r.platform_post_id)) {
+              const st = await fetchTikTokPublishStatus(token, r.platform_post_id).catch(() => null);
+              if (st?.state === 'complete' && st.postId) {
+                r.platform_post_id = st.postId;
+                await admin.from('platform_posts').update({ platform_post_id: st.postId }).eq('id', r.id);
+              }
+            }
             metrics = await tiktokMetrics(r.platform_post_id, token);
           } else {
             metrics = await instagramMetrics(r.platform_post_id, token);

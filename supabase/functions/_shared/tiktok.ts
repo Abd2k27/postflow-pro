@@ -25,14 +25,16 @@ export async function fetchTikTokPublishStatus(accessToken: string, publishId: s
     },
     body: JSON.stringify({ publish_id: publishId }),
   });
-  const body = await res.json();
+  // Post ids are 64-bit numbers: JSON.parse would round them, so read the id from the raw text.
+  const raw = await res.text();
+  const body = JSON.parse(raw);
   const err = tiktokError(body);
   if (err) throw new Error(err);
 
   const status = body.data?.status;
   if (status === 'PUBLISH_COMPLETE') {
-    const ids = body.data?.publicaly_available_post_id ?? [];
-    return { state: 'complete', postId: ids.length ? String(ids[0]) : null };
+    const m = raw.match(/"publicaly_available_post_id"\s*:\s*\[\s*"?(\d+)/);
+    return { state: 'complete', postId: m ? m[1] : null };
   }
   if (status === 'FAILED') {
     return { state: 'failed', reason: body.data?.fail_reason || 'TikTok could not publish the video' };

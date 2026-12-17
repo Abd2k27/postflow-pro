@@ -46,6 +46,8 @@ serve(async (req) => {
       response_type: 'code',
       redirect_uri: redirectUri,
       state,
+      // Always show TikTok's authorization page, even if the user already authorized the app
+      disable_auto_auth: '1',
     });
 
     const url = `https://www.tiktok.com/v2/auth/authorize/?${params}`;
