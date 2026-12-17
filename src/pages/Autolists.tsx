@@ -447,7 +447,7 @@ function ListCard({ list, onOpen, nextPost, canEdit }: { list: Autolist; onOpen:
             <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={onOpen}>
               <Pencil className="h-3 w-3" /> {t('Edit')}
             </Button>
-            <Button size="sm" variant="ghost" className="h-7 text-xs hover:text-destructive" onClick={() => setConfirm(true)}>
+            <Button size="sm" variant="ghost" className="h-7 text-xs hover:text-destructive" onClick={() => setConfirm(true)} aria-label={t('Delete')}>
               <Trash2 className="h-3 w-3" />
             </Button>
           </div>

@@ -111,6 +111,7 @@ const invalidate = (qc: ReturnType<typeof useQueryClient>) => {
   qc.invalidateQueries({ queryKey: ['autolists'] });
   qc.invalidateQueries({ queryKey: ['autolist-items'] });
   qc.invalidateQueries({ queryKey: ['posts'] });
+  qc.invalidateQueries({ queryKey: ['stats'] });
 };
 
 export interface SaveAutolistInput {
