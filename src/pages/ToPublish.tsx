@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { CheckCircle2, Copy, Download, ExternalLink, Loader2, PartyPopper, Send, Smartphone } from 'lucide-react';
+import { CheckCircle2, Copy, Download, ExternalLink, Loader2, Music2, PartyPopper, Send, Smartphone } from 'lucide-react';
 import { DashboardLayout } from '@/components/DashboardLayout';
 import { PushSetup } from '@/components/PushSetup';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,7 @@ import { usePost } from '@/hooks/usePost';
 import { usePreferences } from '@/hooks/useWorkspace';
 import { format } from '@/lib/dates';
 import { cn } from '@/lib/utils';
+import { supabase } from '@/lib/supabase';
 import type { Platform, PlatformPost, Post } from '@/types/post';
 
 // Where "Open the app" goes: universal links open the installed app on a phone.
@@ -26,6 +27,24 @@ const APP_LINKS: Record<Platform, string> = {
   youtube: 'https://studio.youtube.com/',
   linkedin: 'https://www.linkedin.com/feed/?shareActive=true',
 };
+
+const isTikTokDraft = (pp: PlatformPost) => pp.platform === 'tiktok' && pp.metadata?.post_mode === 'draft';
+
+/** Asks TikTok where a post stands (still processing, in the inbox, posted) every 15 s while `active`. */
+function useTikTokStatusSync(postId: string | undefined, active: boolean) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!active || !postId) return;
+    const check = async () => {
+      await supabase.functions.invoke('tiktok-post-status', { body: { post_id: postId } });
+      qc.invalidateQueries({ queryKey: ['post', postId] });
+      qc.invalidateQueries({ queryKey: ['posts'] });
+    };
+    const timer = setInterval(check, 15000);
+    check();
+    return () => clearInterval(timer);
+  }, [active, postId, qc]);
+}
 
 /** The text of a channel: its own text if it has one, then the hashtags (same as the server). */
 function channelText(post: Post, pp: PlatformPost): string {
@@ -137,6 +156,48 @@ function ChannelRow({ post, pp, files }: { post: Post; pp: PlatformPost; files: 
     }
   };
 
+  const header = (
+    <div className="flex items-center gap-2">
+      <span className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-full', PLATFORM_TILE[pp.platform])}>
+        <Icon className="h-3.5 w-3.5" />
+      </span>
+      <p className="min-w-0 flex-1 truncate text-sm font-semibold">{labelOf(pp)}</p>
+      {done && (
+        <span className="flex items-center gap-1 text-xs font-medium text-success">
+          <CheckCircle2 className="h-3.5 w-3.5" /> {t('Published')}
+        </span>
+      )}
+    </div>
+  );
+
+  // TikTok draft: already in the creator's TikTok inbox, nothing to copy or save
+  if (isTikTokDraft(pp)) {
+    return (
+      <div className={cn('rounded-xl border p-3', done ? 'border-success/30 bg-success/5' : 'border-border/80')}>
+        {header}
+        {!done && (
+          <>
+            <p className="mt-2 flex gap-2 text-sm text-muted-foreground">
+              <Music2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              {t('Your draft is in your TikTok inbox. Open TikTok, tap the notification, add a song and post it. This page updates once it is live.')}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button className="gap-1.5" asChild>
+                <a href="https://www.tiktok.com/" target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="h-4 w-4" /> {t('Open TikTok')}
+                </a>
+              </Button>
+            </div>
+            <Button variant="secondary" className="mt-2 w-full gap-1.5" disabled={confirm.isPending} onClick={markDone}>
+              {confirm.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+              {t("I've published it")}
+            </Button>
+          </>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className={cn('rounded-xl border p-3', done ? 'border-success/30 bg-success/5' : 'border-border/80')}>
       <div className="flex items-center gap-2">
@@ -188,6 +249,8 @@ function PostCard({ post, highlight }: { post: Post; highlight?: boolean }) {
   const { urls, files } = usePostFiles(post);
   const channels = post.platformPosts.filter((pp) => pp.status === 'awaiting_confirmation' || (highlight && pp.status === 'published'));
   const when = post.scheduledAt ?? post.createdAt;
+  // Marks a TikTok draft published as soon as the creator posts it from the app
+  useTikTokStatusSync(post.id, post.platformPosts.some((pp) => isTikTokDraft(pp) && pp.status === 'awaiting_confirmation'));
 
   return (
     <div className={cn('rounded-2xl border bg-card p-4 shadow-soft', highlight ? 'border-primary/50' : 'border-border/80')}>
@@ -226,6 +289,8 @@ export default function ToPublish() {
   // Right after "Publish now" the channels are still being processed: refresh until they are ready
   const qc = useQueryClient();
   const processing = !!focused?.platformPosts.some((pp) => pp.status === 'pending' || pp.status === 'publishing');
+  // A TikTok draft still uploading after publish-post returned: TikTok's status tells when it reaches the inbox
+  useTikTokStatusSync(id, !!focused?.platformPosts.some((pp) => isTikTokDraft(pp) && pp.status === 'publishing'));
   useEffect(() => {
     if (!processing) return;
     const timer = setInterval(() => {

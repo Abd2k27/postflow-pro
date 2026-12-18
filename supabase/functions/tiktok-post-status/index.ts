@@ -3,8 +3,10 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { fetchTikTokPublishStatus } from '../_shared/tiktok.ts';
 import { canAccessWorkspace } from '../_shared/workspace.ts';
 import { findAccount } from '../_shared/accounts.ts';
+import { rollupPostStatus } from '../_shared/postStatus.ts';
 
-// Refreshes the status of a TikTok post that is still processing (called by the post page).
+// Refreshes the status of a TikTok post that is still processing, or of a TikTok draft waiting in the
+// creator's inbox (marked published once they post it from the app). Called by the post and To publish pages.
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -39,7 +41,9 @@ serve(async (req) => {
 
     // Every TikTok channel of the post (one per TikTok account)
     const tiktok = (post.platform_posts ?? []).filter((p: any) => p.platform === 'tiktok');
-    const processing = tiktok.filter((p: any) => p.status === 'publishing' && p.platform_post_id);
+    const processing = tiktok.filter(
+      (p: any) => (p.status === 'publishing' || (p.status === 'awaiting_confirmation' && p.metadata?.post_mode === 'draft')) && p.platform_post_id
+    );
     if (!processing.length) {
       const st = tiktok.map((p: any) => p.status);
       return json({ status: st.includes('failed') ? 'failed' : st[0] ?? null });
@@ -53,8 +57,13 @@ serve(async (req) => {
         continue;
       }
       const st = await fetchTikTokPublishStatus(account.access_token, pp.platform_post_id);
-      if (st.state === 'processing') {
-        results.push('publishing');
+      if (st.state === 'processing' || (st.state === 'inbox' && pp.status === 'awaiting_confirmation')) {
+        results.push(pp.status);
+        continue;
+      }
+      if (st.state === 'inbox') {
+        await admin.from('platform_posts').update({ status: 'awaiting_confirmation', error_message: null }).eq('id', pp.id);
+        results.push('awaiting_confirmation');
         continue;
       }
       const update = st.state === 'complete'
@@ -66,16 +75,16 @@ serve(async (req) => {
     }
 
     // Recompute the overall post status
-    const { data: all } = await admin.from('platform_posts').select('status').eq('post_id', post_id);
-    const statuses = (all ?? []).map((r: any) => r.status);
-    let postStatus = 'publishing';
-    if (!statuses.some((s: string) => s === 'publishing' || s === 'pending' || s === 'awaiting_confirmation')) {
-      const ok = statuses.filter((s: string) => s === 'published').length;
-      postStatus = ok === statuses.length ? 'published' : ok === 0 ? 'failed' : 'partial';
-    }
-    await admin.from('posts').update({ status: postStatus }).eq('id', post_id);
+    await rollupPostStatus(admin, post_id);
 
-    return json({ status: results.includes('publishing') ? 'publishing' : results.includes('failed') ? 'failed' : 'published' });
+    const status = results.includes('publishing')
+      ? 'publishing'
+      : results.includes('failed')
+        ? 'failed'
+        : results.includes('awaiting_confirmation')
+          ? 'awaiting_confirmation'
+          : 'published';
+    return json({ status });
   } catch (err) {
     return json({ error: err.message }, 400);
   }

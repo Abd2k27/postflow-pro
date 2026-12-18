@@ -108,6 +108,8 @@ serve(async (req) => {
         let platformPostId: string | null = null;
         // TikTok processes videos asynchronously: the post may still be processing
         let stillProcessing = false;
+        // TikTok draft: sent to the creator's inbox, they finish it in the app
+        let inTikTokInbox = false;
 
         try {
           if (pp.platform === 'twitter') {
@@ -120,10 +122,20 @@ serve(async (req) => {
             const tiktok = await publishToTikTok(channelPost, account, supabaseAdmin);
             platformPostId = tiktok.id;
             stillProcessing = tiktok.processing;
+            inTikTokInbox = !!tiktok.inbox;
           } else if (pp.platform === 'youtube') {
             platformPostId = await publishToYouTube(channelPost, account, supabaseAdmin);
           } else if (pp.platform === 'linkedin') {
             platformPostId = await publishToLinkedIn(channelPost, account, supabaseAdmin);
+          }
+
+          if (inTikTokInbox) {
+            // Waits on the "To publish" page until the creator posts it from TikTok
+            await supabaseAdmin
+              .from('platform_posts')
+              .update({ status: 'awaiting_confirmation', platform_post_id: platformPostId, error_message: null })
+              .eq('id', pp.id);
+            return { platform: pp.platform, success: true, tiktokDraft: true, username: account.username as string | null };
           }
 
           await supabaseAdmin
@@ -175,6 +187,24 @@ serve(async (req) => {
         }));
       } catch (err) {
         console.error('reminder push failed', err);
+      }
+    }
+
+    // TikTok drafts: the post is in the creator's TikTok inbox, waiting for a song and a tap on Post
+    const drafts = outcomes.filter((o: any) => o.tiktokDraft);
+    if (drafts.length) {
+      const names = drafts.map((o: any) => (o.username ? `@${String(o.username).replace(/^@/, '')}` : 'TikTok'));
+      try {
+        await sendPush(supabaseAdmin, await workspacePublishers(supabaseAdmin, post.user_id), (lang) => ({
+          title: lang === 'fr' ? `🎵 Brouillon TikTok prêt : ${names.join(', ')}` : `🎵 TikTok draft ready: ${names.join(', ')}`,
+          body: lang === 'fr'
+            ? 'Ouvre TikTok (boîte de réception), choisis ta musique et publie.'
+            : 'Open TikTok (inbox), pick your song and post it.',
+          url: `/publish/${post_id}`,
+          tag: `post-${post_id}-tiktok`,
+        }));
+      } catch (err) {
+        console.error('tiktok draft push failed', err);
       }
     }
 
@@ -408,8 +438,10 @@ async function publishToFacebook(post: any, account: any, supabaseAdmin: any): P
   return data.post_id ?? data.id;
 }
 
-async function publishToTikTok(post: any, account: any, _supabaseAdmin: any): Promise<{ id: string; processing: boolean }> {
-  // TikTok Content Posting API (Direct Post): one video, or a photo post of 1 to 35 images
+async function publishToTikTok(post: any, account: any, _supabaseAdmin: any): Promise<{ id: string; processing: boolean; inbox?: boolean }> {
+  // TikTok Content Posting API: one video, or a photo post of 1 to 35 images.
+  // Direct Post publishes it; draft mode (Upload) sends it to the creator's TikTok inbox, where they
+  // pick a song (the API cannot choose one) and post it from the app.
   const items = allMedia(post);
   const video = items.find((m) => m.type === 'video');
   const photos = items.filter((m) => m.type === 'image');
@@ -417,8 +449,10 @@ async function publishToTikTok(post: any, account: any, _supabaseAdmin: any): Pr
   if (!video && !photos.length) throw new Error('TikTok requires a video or at least one image');
 
   const metadata = metadataFor(post, 'tiktok');
-  // The user must pick the privacy level explicitly (TikTok guidelines: no default)
-  if (!metadata.privacy_level) throw new Error('Missing TikTok privacy level');
+  const draft = metadata.post_mode === 'draft';
+  // Direct Post: the user must pick the privacy level explicitly (TikTok guidelines: no default).
+  // Drafts get their settings in the TikTok app.
+  if (!draft && !metadata.privacy_level) throw new Error('Missing TikTok privacy level');
 
   // Commercial content disclosure (required for photo posts in Direct Post mode)
   const disclosure = {
@@ -431,7 +465,10 @@ async function publishToTikTok(post: any, account: any, _supabaseAdmin: any): Pr
 
   let endpoint: string;
   let body: Record<string, unknown>;
-  if (video) {
+  if (video && draft) {
+    endpoint = 'https://open.tiktokapis.com/v2/post/publish/inbox/video/init/';
+    body = { source_info: { source: 'PULL_FROM_URL', video_url: proxyUrl(video) } };
+  } else if (video) {
     endpoint = 'https://open.tiktokapis.com/v2/post/publish/video/init/';
     body = {
       post_info: {
@@ -448,18 +485,23 @@ async function publishToTikTok(post: any, account: any, _supabaseAdmin: any): Pr
     const bad = photos.find((m) => !/\.(jpe?g|webp)$/i.test(m.storage_path));
     if (bad) throw new Error('TikTok photo posts only support JPEG and WebP images');
     endpoint = 'https://open.tiktokapis.com/v2/post/publish/content/init/';
+    // TikTok counts UTF-16 units: title up to 90, description up to 4000
+    const text = {
+      title: String(metadata.title ?? '').trim().substring(0, 90),
+      description: textFor(post, 'tiktok').substring(0, 4000),
+    };
     body = {
       media_type: 'PHOTO',
-      post_mode: 'DIRECT_POST',
-      post_info: {
-        // TikTok counts UTF-16 units: title up to 90, description up to 4000
-        title: String(metadata.title ?? '').trim().substring(0, 90),
-        description: textFor(post, 'tiktok').substring(0, 4000),
-        privacy_level: metadata.privacy_level,
-        disable_comment: metadata.allow_comments !== true,
-        auto_add_music: metadata.auto_add_music === true,
-        ...disclosure,
-      },
+      post_mode: draft ? 'MEDIA_UPLOAD' : 'DIRECT_POST',
+      post_info: draft
+        ? text
+        : {
+            ...text,
+            privacy_level: metadata.privacy_level,
+            disable_comment: metadata.allow_comments !== true,
+            auto_add_music: metadata.auto_add_music === true,
+            ...disclosure,
+          },
       source_info: {
         source: 'PULL_FROM_URL',
         photo_images: photos.slice(0, 35).map(proxyUrl),
@@ -488,6 +530,7 @@ async function publishToTikTok(post: any, account: any, _supabaseAdmin: any): Pr
     await new Promise((r) => setTimeout(r, 5000));
     const st = await fetchTikTokPublishStatus(account.access_token, publishId);
     if (st.state === 'complete') return { id: st.postId ?? publishId, processing: false };
+    if (st.state === 'inbox') return { id: publishId, processing: false, inbox: true };
     if (st.state === 'failed') throw new Error(`TikTok: ${st.reason}`);
   }
   return { id: publishId, processing: true };

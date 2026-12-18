@@ -201,6 +201,8 @@ export function ComposerDialog({
   const textFor = (id: string) => customText[id] ?? caption;
   const fullTextFor = (id: string) => `${textFor(id)}${hashtagList.length ? ` ${hashtagList.join(' ')}` : ''}`;
   const metaOf = <T,>(id: string) => platformMetadata[id] as T | undefined;
+  /** TikTok channels sent as drafts (to pick a song in the TikTok app). */
+  const tiktokDraftCount = tiktokAccounts.filter((a) => metaOf<TikTokMetadata>(a.id)?.post_mode === 'draft').length;
 
   // Editing a carousel: bring back the other images once the library is loaded.
   useEffect(() => {
@@ -292,8 +294,9 @@ export function ComposerDialog({
       }
       if (info?.isError) return t('{{channel}}: TikTok cannot accept a post from this account right now. Please try again later.', { channel: name });
       if (info?.data?.daily_user_posting_limit?.remaining_posts === 0) return t('{{channel}}: TikTok daily posting limit reached. Try again tomorrow.', { channel: name });
-      if (!meta?.privacy_level) return t('{{channel}}: please select a privacy level', { channel: name });
-      const d = meta.content_disclosure_info;
+      // Drafts go to the TikTok inbox: privacy and disclosure are set in the TikTok app
+      if (meta?.post_mode !== 'draft' && !meta?.privacy_level) return t('{{channel}}: please select a privacy level', { channel: name });
+      const d = meta?.content_disclosure_info;
       if (d && !d.brand_organic && !d.brand_content) return t('{{channel}}: select at least one branded content option', { channel: name });
       const max = info?.data?.max_video_post_duration_sec || 600;
       if (!tiktokPhoto && media.kind === 'file' && media.duration && media.duration > max) return t('TikTok videos cannot exceed {{count}} minutes', { count: Math.floor(max / 60) });
@@ -370,7 +373,9 @@ export function ComposerDialog({
       else if (kind === 'approval') toast.success(t('Submitted for approval'));
       else if (kind === 'now') {
         toast.success(t('Publishing to {{count}} channel(s)…', { count: selectedAccounts.length }));
-        if (tiktokAccounts.length) {
+        if (tiktokDraftCount > 0) {
+          toast.info(t('TikTok: your draft is on its way to your TikTok inbox. Open TikTok to add a song and post it.'), { duration: 8000 });
+        } else if (tiktokAccounts.length) {
           toast.info(
             tiktokPhoto
               ? t('TikTok may take a few minutes to process your photos before they show on your profile.')
@@ -381,14 +386,15 @@ export function ComposerDialog({
       } else toast.success(t('Scheduled for {{date}}', { date: format(scheduledAt!, `EEE d MMM, ${timeFmt}`) }));
       onOpenChange(false);
       // Reminder channels published now: go straight to the page that sends the post to the apps
-      if (kind === 'now' && reminderAccounts.length) return navigate(`/publish/${saved.id}`);
+      if (kind === 'now' && (reminderAccounts.length || tiktokDraftCount > 0)) return navigate(`/publish/${saved.id}`);
       navigate(`/history?tab=${kind === 'draft' ? 'drafts' : kind === 'approval' ? 'approvals' : kind === 'now' ? 'sent' : 'queue'}`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t('Could not save the post'));
     }
   };
 
-  const tiktokMetas = tiktokAccounts.map((a) => metaOf<TikTokMetadata>(a.id));
+  // Drafts are finished in the TikTok app, which asks for its own consent
+  const tiktokMetas = tiktokAccounts.map((a) => metaOf<TikTokMetadata>(a.id)).filter((m) => m?.post_mode !== 'draft');
   // The consent covers every TikTok account: show the Branded Content Policy if any of them needs it.
   const tiktokMeta = tiktokMetas.find((m) => m?.content_disclosure_info?.brand_content) ?? tiktokMetas[0];
   const tiktokDisclosureMissing = tiktokMetas.some(
@@ -806,13 +812,13 @@ export function ComposerDialog({
         </div>
 
         {/* Footer */}
-        {tiktokAccounts.length > 0 && !!media && (
+        {tiktokMetas.length > 0 && !!media && (
           <div className="border-t border-border/80 px-4 pt-3 sm:px-6">
             <TikTokConsent meta={tiktokMeta} />
           </div>
         )}
         <div
-          className={cn('flex flex-wrap items-center justify-between gap-3 px-6 py-4 max-sm:flex-col-reverse max-sm:items-stretch max-sm:gap-1 max-sm:px-4 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:pt-3', !(tiktokAccounts.length > 0 && !!media) && 'border-t border-border/80')}
+          className={cn('flex flex-wrap items-center justify-between gap-3 px-6 py-4 max-sm:flex-col-reverse max-sm:items-stretch max-sm:gap-1 max-sm:px-4 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:pt-3', !(tiktokMetas.length > 0 && !!media) && 'border-t border-border/80')}
           title={blockedReason}
         >
           {reviewing ? (

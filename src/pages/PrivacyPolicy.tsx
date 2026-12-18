@@ -88,7 +88,7 @@ const sections: LegalSectionContent[] = [
     title: '11. TikTok Integration',
     paragraphs: [
       'PostFlow Pro uses TikTok\'s official APIs (Login Kit and Share Kit) to provide integration features. Your use of TikTok through our Service is subject to TikTok\'s Terms of Service and Privacy Policy.',
-      'We access your TikTok basic profile information (username, avatar) to personalize your experience and your "video.publish" permission to enable direct video uploading. You can revoke our access to your TikTok account at any time through your TikTok settings or by disconnecting your account within PostFlow Pro.',
+      'We access your TikTok basic profile information (username, avatar) to personalize your experience and your "video.publish" and "video.upload" permissions to publish your videos and photos directly, or to send them to your TikTok inbox as drafts you finish in the TikTok app. You can revoke our access to your TikTok account at any time through your TikTok settings or by disconnecting your account within PostFlow Pro.',
     ],
   },
   {
