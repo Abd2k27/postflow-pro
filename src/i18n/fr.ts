@@ -1118,4 +1118,5 @@ export const fr: Record<string, string> = {
   "TikTok: your draft is on its way to your TikTok inbox. Open TikTok to add a song and post it.": "TikTok : votre brouillon part dans votre boîte de réception TikTok. Ouvrez TikTok pour ajouter un son et le publier.",
   "Your draft is in your TikTok inbox. Open TikTok, tap the notification, add a song and post it. This page updates once it is live.": "Votre brouillon est dans votre boîte de réception TikTok. Ouvrez TikTok, touchez la notification, ajoutez un son et publiez. Cette page se met à jour une fois le post en ligne.",
   "Open TikTok": "Ouvrir TikTok",
+  "TikTok photo posts do not support GIF or SVG images.": "Les posts photo TikTok n’acceptent pas les images GIF ou SVG.",
 };

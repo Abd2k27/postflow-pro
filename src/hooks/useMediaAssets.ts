@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { useWorkspaceId } from '@/contexts/WorkspaceContext';
 import type { MediaAsset } from '@/types/post';
 import i18n from '@/i18n';
+import { prepareSocialImage } from '@/lib/socialImage';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function toMediaAsset(row: any): MediaAsset {
@@ -40,10 +41,12 @@ export function useUploadMedia() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (file: File) => {
-      const isImage = file.type.startsWith('image/');
-      const isVideo = file.type.startsWith('video/');
+    mutationFn: async (picked: File) => {
+      const isImage = picked.type.startsWith('image/');
+      const isVideo = picked.type.startsWith('video/');
       if (!isImage && !isVideo) throw new Error(i18n.t('Unsupported file type'));
+      // Photos are scaled down to 1080p JPEG: what every network shows, and what TikTok requires
+      const file = (isImage && (await prepareSocialImage(picked, picked.name))) || picked;
 
       const ext = file.name.split('.').pop();
       const path = `${wsId!}/${crypto.randomUUID()}.${ext}`;
