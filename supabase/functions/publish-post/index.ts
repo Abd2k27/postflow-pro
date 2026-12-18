@@ -409,43 +409,72 @@ async function publishToFacebook(post: any, account: any, supabaseAdmin: any): P
 }
 
 async function publishToTikTok(post: any, account: any, _supabaseAdmin: any): Promise<{ id: string; processing: boolean }> {
-  // TikTok Content Posting API (Direct Post) - video only
-  const mediaAsset = post.media;
-  if (!mediaAsset?.storage_path || mediaAsset.type !== 'video') {
-    throw new Error('TikTok posting currently only supports videos');
-  }
+  // TikTok Content Posting API (Direct Post): one video, or a photo post of 1 to 35 images
+  const items = allMedia(post);
+  const video = items.find((m) => m.type === 'video');
+  const photos = items.filter((m) => m.type === 'image');
+  if (video && photos.length) throw new Error('TikTok posts hold either one video or images, not both');
+  if (!video && !photos.length) throw new Error('TikTok requires a video or at least one image');
 
   const metadata = metadataFor(post, 'tiktok');
   // The user must pick the privacy level explicitly (TikTok guidelines: no default)
   if (!metadata.privacy_level) throw new Error('Missing TikTok privacy level');
 
-  const postInfo: any = {
-    title: textFor(post, 'tiktok').substring(0, 2200),
-    privacy_level: metadata.privacy_level,
-    disable_comment: metadata.allow_comments !== true,
-    disable_duet: metadata.allow_duet !== true,
-    disable_stitch: metadata.allow_stitch !== true,
+  // Commercial content disclosure (required for photo posts in Direct Post mode)
+  const disclosure = {
+    brand_organic_toggle: metadata.content_disclosure_info?.brand_organic === true,
+    brand_content_toggle: metadata.content_disclosure_info?.brand_content === true,
   };
 
-  // Commercial content disclosure
-  if (metadata.content_disclosure_info) {
-    postInfo.brand_organic_toggle = metadata.content_disclosure_info.brand_organic === true;
-    postInfo.brand_content_toggle = metadata.content_disclosure_info.brand_content === true;
+  // Media served from our verified domain (Netlify proxy to Supabase Storage, prefix verified in the TikTok dev portal)
+  const proxyUrl = (m: any) => `${Deno.env.get('APP_URL')!}/media-proxy/${m.storage_path}`;
+
+  let endpoint: string;
+  let body: Record<string, unknown>;
+  if (video) {
+    endpoint = 'https://open.tiktokapis.com/v2/post/publish/video/init/';
+    body = {
+      post_info: {
+        title: textFor(post, 'tiktok').substring(0, 2200),
+        privacy_level: metadata.privacy_level,
+        disable_comment: metadata.allow_comments !== true,
+        disable_duet: metadata.allow_duet !== true,
+        disable_stitch: metadata.allow_stitch !== true,
+        ...(metadata.content_disclosure_info ? disclosure : {}),
+      },
+      source_info: { source: 'PULL_FROM_URL', video_url: proxyUrl(video) },
+    };
+  } else {
+    const bad = photos.find((m) => !/\.(jpe?g|webp)$/i.test(m.storage_path));
+    if (bad) throw new Error('TikTok photo posts only support JPEG and WebP images');
+    endpoint = 'https://open.tiktokapis.com/v2/post/publish/content/init/';
+    body = {
+      media_type: 'PHOTO',
+      post_mode: 'DIRECT_POST',
+      post_info: {
+        // TikTok counts UTF-16 units: title up to 90, description up to 4000
+        title: String(metadata.title ?? '').trim().substring(0, 90),
+        description: textFor(post, 'tiktok').substring(0, 4000),
+        privacy_level: metadata.privacy_level,
+        disable_comment: metadata.allow_comments !== true,
+        auto_add_music: metadata.auto_add_music === true,
+        ...disclosure,
+      },
+      source_info: {
+        source: 'PULL_FROM_URL',
+        photo_images: photos.slice(0, 35).map(proxyUrl),
+        photo_cover_index: 0,
+      },
+    };
   }
 
-  // Video served from our verified domain (Netlify proxy to Supabase Storage)
-  const videoUrl = `${Deno.env.get('APP_URL')!}/media-proxy/${mediaAsset.storage_path}`;
-
-  const initRes = await fetch('https://open.tiktokapis.com/v2/post/publish/video/init/', {
+  const initRes = await fetch(endpoint, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${account.access_token}`,
       'Content-Type': 'application/json; charset=UTF-8',
     },
-    body: JSON.stringify({
-      post_info: postInfo,
-      source_info: { source: 'PULL_FROM_URL', video_url: videoUrl },
-    }),
+    body: JSON.stringify(body),
   });
   const initData = await initRes.json();
   const initError = tiktokError(initData);
