@@ -10,11 +10,14 @@ import { AlertCircle, Info, ExternalLink } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 
 interface TikTokSettingsProps {
   onChange: (settings: TikTokMetadata) => void;
   /** The TikTok account this post goes to (several can be connected). */
   accountId?: string;
+  /** Photo post (one or more images) instead of a video: no Duet / Stitch, a title and an "Auto add music" option. */
+  photo?: boolean;
 }
 
 export interface TikTokMetadata {
@@ -22,6 +25,10 @@ export interface TikTokMetadata {
   allow_comments: boolean;
   allow_duet: boolean;
   allow_stitch: boolean;
+  /** Photo posts only: TikTok adds a recommended track (the creator can change it in the app). */
+  auto_add_music?: boolean;
+  /** Photo posts only: title shown above the description, 90 characters at most. */
+  title?: string;
   content_disclosure_info?: {
     brand_organic: boolean;
     brand_content: boolean;
@@ -40,7 +47,10 @@ const PRIVACY_LABELS: Record<string, string> = {
 
 const BRANDED_PRIVATE_MSG = 'Branded content visibility cannot be set to private.';
 
-export function TikTokSettings({ onChange, accountId }: TikTokSettingsProps) {
+/** TikTok photo post title limit */
+export const TIKTOK_PHOTO_TITLE_MAX = 90;
+
+export function TikTokSettings({ onChange, accountId, photo = false }: TikTokSettingsProps) {
   const { t } = useTranslation();
   const { data: creatorInfo, isLoading, error } = useTikTokCreatorInfo(accountId);
   
@@ -52,19 +62,22 @@ export function TikTokSettings({ onChange, accountId }: TikTokSettingsProps) {
   const [brandOrganic, setBrandOrganic] = useState(false);
   const [brandContent, setBrandContent] = useState(false);
   const [privacyWarning, setPrivacyWarning] = useState<string | null>(null);
+  const [autoAddMusic, setAutoAddMusic] = useState(false);
+  const [title, setTitle] = useState('');
 
   useEffect(() => {
     onChange({
       privacy_level: privacy,
       allow_comments: allowComments,
-      allow_duet: allowDuet,
-      allow_stitch: allowStitch,
+      allow_duet: !photo && allowDuet,
+      allow_stitch: !photo && allowStitch,
+      ...(photo ? { auto_add_music: autoAddMusic, title: title.trim() || undefined } : {}),
       content_disclosure_info: isBranded ? {
         brand_organic: brandOrganic,
         brand_content: brandContent,
       } : undefined,
     });
-  }, [privacy, allowComments, allowDuet, allowStitch, isBranded, brandOrganic, brandContent, onChange]);
+  }, [privacy, allowComments, allowDuet, allowStitch, isBranded, brandOrganic, brandContent, photo, autoAddMusic, title, onChange]);
 
   const brandedContentActive = isBranded && brandContent;
 
@@ -148,6 +161,20 @@ export function TikTokSettings({ onChange, accountId }: TikTokSettingsProps) {
            </p>
         )}
 
+        {photo && (
+          <div className="space-y-1.5">
+            <Label htmlFor="tiktok_title" className="text-xs font-semibold">{t('Title (optional)')}</Label>
+            <Input
+              id="tiktok_title"
+              value={title}
+              maxLength={TIKTOK_PHOTO_TITLE_MAX}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder={t('Shown in bold above your caption')}
+            />
+            <p className="text-right text-[10px] text-muted-foreground">{title.length}/{TIKTOK_PHOTO_TITLE_MAX}</p>
+          </div>
+        )}
+
         {/* Privacy Level */}
         <div className="space-y-2">
           <Label className="text-xs font-semibold">{t('Privacy Status (Mandatory)')}</Label>
@@ -195,8 +222,11 @@ export function TikTokSettings({ onChange, accountId }: TikTokSettingsProps) {
           <div className="flex flex-wrap gap-x-5 gap-y-2">
             {[
               { id: 'comment', label: 'Comment', checked: allowComments, set: setAllowComments, off: creatorInfo?.comment_disabled },
-              { id: 'duet', label: 'Duet', checked: allowDuet, set: setAllowDuet, off: creatorInfo?.duet_disabled },
-              { id: 'stitch', label: 'Stitch', checked: allowStitch, set: setAllowStitch, off: creatorInfo?.stitch_disabled },
+              // Photo posts have no Duet / Stitch
+              ...(photo ? [] : [
+                { id: 'duet', label: 'Duet', checked: allowDuet, set: setAllowDuet, off: creatorInfo?.duet_disabled },
+                { id: 'stitch', label: 'Stitch', checked: allowStitch, set: setAllowStitch, off: creatorInfo?.stitch_disabled },
+              ]),
             ].map((o) => (
               <label
                 key={o.id}
@@ -208,10 +238,23 @@ export function TikTokSettings({ onChange, accountId }: TikTokSettingsProps) {
               </label>
             ))}
           </div>
-          {(creatorInfo?.comment_disabled || creatorInfo?.duet_disabled || creatorInfo?.stitch_disabled) && (
+          {(creatorInfo?.comment_disabled || (!photo && (creatorInfo?.duet_disabled || creatorInfo?.stitch_disabled))) && (
             <p className="text-[10px] text-muted-foreground">{t('Greyed-out options are turned off in your TikTok privacy settings.')}</p>
           )}
         </div>
+
+        {/* Music (photo posts): TikTok picks a recommended track; the API cannot choose a specific song */}
+        {photo && (
+          <div className="flex items-center justify-between gap-3 pt-2 border-t border-primary/10">
+            <div className="space-y-0.5">
+              <Label htmlFor="tiktok_music" className="text-xs">{t('Auto add music')}</Label>
+              <p className="text-[10px] text-muted-foreground">
+                {t('TikTok adds a recommended song to your photos. You can change it later in the TikTok app.')}
+              </p>
+            </div>
+            <Switch id="tiktok_music" checked={autoAddMusic} onCheckedChange={setAutoAddMusic} />
+          </div>
+        )}
 
         {/* Content Disclosure */}
         <div className="space-y-3 pt-2 border-t border-primary/10">
@@ -221,11 +264,13 @@ export function TikTokSettings({ onChange, accountId }: TikTokSettingsProps) {
           >
             <div className="space-y-0.5">
               <Label className="text-xs flex items-center gap-1">
-                {t('Disclose video content')}
+                {photo ? t('Disclose post content') : t('Disclose video content')}
                 <Info className="h-3 w-3 text-muted-foreground" aria-label={t('You need to indicate if your content promotes yourself, a third party, or both.')} />
               </Label>
               <p className="text-[10px] text-muted-foreground">
-                {t('Turn on to disclose that this video promotes goods or services in exchange for something of value. You need to indicate if your content promotes yourself, a third party, or both.')}
+                {photo
+                  ? t('Turn on to disclose that this post promotes goods or services in exchange for something of value. You need to indicate if your content promotes yourself, a third party, or both.')
+                  : t('Turn on to disclose that this video promotes goods or services in exchange for something of value. You need to indicate if your content promotes yourself, a third party, or both.')}
               </p>
             </div>
             <Switch
@@ -287,7 +332,9 @@ export function TikTokSettings({ onChange, accountId }: TikTokSettingsProps) {
         {/* User awareness (guideline 5d) */}
         <p className="flex gap-2 rounded bg-muted/50 p-2 text-[10px] text-muted-foreground">
           <Info className="mt-0.5 h-3 w-3 shrink-0" />
-          {t('After publishing, it may take a few minutes for your video to process and appear on your TikTok profile.')}
+          {photo
+            ? t('After publishing, it may take a few minutes for your photos to process and appear on your TikTok profile.')
+            : t('After publishing, it may take a few minutes for your video to process and appear on your TikTok profile.')}
         </p>
       </CardContent>
     </Card>

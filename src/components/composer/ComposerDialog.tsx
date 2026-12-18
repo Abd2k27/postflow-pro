@@ -71,6 +71,12 @@ const CHAR_LIMITS: Partial<Record<Platform, number>> = {
   youtube: 5000,
 };
 
+/** TikTok photo posts: description up to 4000 characters, JPEG or WebP images of 20 MB at most. */
+const TIKTOK_PHOTO_TEXT_MAX = 4000;
+const TIKTOK_PHOTO_MAX_BYTES = 20 * 1024 * 1024;
+const isTikTokPhotoFormat = (m: ComposerMedia) =>
+  m.kind === 'file' ? /^image\/(jpeg|webp)$/.test(m.file.type) : /\.(jpe?g|webp)(\?|$)/i.test(m.url);
+
 /** Either a freshly picked file or an asset already in the library. */
 type ComposerMedia =
   | { kind: 'file'; file: File; url: string; type: 'image' | 'video'; duration?: number }
@@ -116,6 +122,9 @@ export function ComposerDialog({
     return asset ? [{ kind: 'asset', asset, url: asset.url, type: asset.type }] : [];
   });
   const media = mediaList[0] ?? null;
+  /** TikTok publishes images as a photo post (carousel), a video as a video post. */
+  const tiktokPhoto = media?.type === 'image';
+  const charLimit = (platform: Platform) => (platform === 'tiktok' && tiktokPhoto ? TIKTOK_PHOTO_TEXT_MAX : CHAR_LIMITS[platform]);
   const [extrasLoaded, setExtrasLoaded] = useState(!editing?.extraMediaIds?.length);
   const [stockOpen, setStockOpen] = useState(false);
   // Text written for one channel only (replaces the main caption there).
@@ -163,7 +172,6 @@ export function ComposerDialog({
     setPlatformMetadata((m) => move(m));
   }, [connected, selected]);
   const selectedAccounts = connected.filter((a) => selected.includes(a.id));
-  const has = (p: Platform) => selectedAccounts.some((a) => a.platform === p);
   const selectedPlatforms = [...new Set(selectedAccounts.map((a) => a.platform))];
   const countOf = (p: Platform) => selectedAccounts.filter((a) => a.platform === p).length;
   // Reminder channels: PostFlow Pro notifies the team, who publish by hand (no API settings to fill in)
@@ -269,21 +277,26 @@ export function ComposerDialog({
     if (!caption.trim()) return t('Please write a caption');
     if (selectedAccounts.length === 0) return t('Select at least one channel');
     for (const a of selectedAccounts) {
-      const limit = CHAR_LIMITS[a.platform];
+      const limit = charLimit(a.platform);
       if (limit && fullTextFor(a.id).length > limit) return t('{{platform}} allows up to {{limit}} characters', { platform: channelLabel(a), limit });
     }
     for (const a of tiktokAccounts) {
       const meta = metaOf<TikTokMetadata>(a.id);
       const info = tiktokInfos.get(a.id);
       const name = channelLabel(a);
-      if (media?.type !== 'video') return t('TikTok only supports videos. Add a video or unselect TikTok.');
+      if (!media) return t('TikTok needs a video or images. Add some or unselect TikTok.');
+      // A video is always alone (adding one replaces the images), so a TikTok post is never mixed.
+      if (tiktokPhoto) {
+        if (!mediaList.every(isTikTokPhotoFormat)) return t('TikTok photo posts only support JPEG and WebP images.');
+        if (mediaList.some((m) => m.kind === 'file' && m.file.size > TIKTOK_PHOTO_MAX_BYTES)) return t('TikTok images cannot exceed 20 MB each.');
+      }
       if (info?.isError) return t('{{channel}}: TikTok cannot accept a post from this account right now. Please try again later.', { channel: name });
       if (info?.data?.daily_user_posting_limit?.remaining_posts === 0) return t('{{channel}}: TikTok daily posting limit reached. Try again tomorrow.', { channel: name });
       if (!meta?.privacy_level) return t('{{channel}}: please select a privacy level', { channel: name });
       const d = meta.content_disclosure_info;
       if (d && !d.brand_organic && !d.brand_content) return t('{{channel}}: select at least one branded content option', { channel: name });
       const max = info?.data?.max_video_post_duration_sec || 600;
-      if (media.kind === 'file' && media.duration && media.duration > max) return t('TikTok videos cannot exceed {{count}} minutes', { count: Math.floor(max / 60) });
+      if (!tiktokPhoto && media.kind === 'file' && media.duration && media.duration > max) return t('TikTok videos cannot exceed {{count}} minutes', { count: Math.floor(max / 60) });
     }
     for (const a of reminderAccounts) {
       const name = channelLabel(a);
@@ -358,7 +371,12 @@ export function ComposerDialog({
       else if (kind === 'now') {
         toast.success(t('Publishing to {{count}} channel(s)…', { count: selectedAccounts.length }));
         if (tiktokAccounts.length) {
-          toast.info(t('TikTok may take a few minutes to process your video before it shows on your profile.'), { duration: 8000 });
+          toast.info(
+            tiktokPhoto
+              ? t('TikTok may take a few minutes to process your photos before they show on your profile.')
+              : t('TikTok may take a few minutes to process your video before it shows on your profile.'),
+            { duration: 8000 }
+          );
         }
       } else toast.success(t('Scheduled for {{date}}', { date: format(scheduledAt!, `EEE d MMM, ${timeFmt}`) }));
       onOpenChange(false);
@@ -556,13 +574,13 @@ export function ComposerDialog({
                   </>
                 )}
                 {mediaList.length > 1 && (
-                  <p className="w-full text-[11px] text-muted-foreground">{t('{{count}} images: published as a carousel on Instagram and as an album on Facebook.', { count: mediaList.length })}</p>
+                  <p className="w-full text-[11px] text-muted-foreground">{t('{{count}} images: published as a carousel on Instagram and TikTok and as an album on Facebook.', { count: mediaList.length })}</p>
                 )}
                 <div className="ml-auto flex flex-wrap justify-end gap-1.5 text-[11px] text-muted-foreground">
                   {selectedAccounts
-                    .filter((a) => CHAR_LIMITS[a.platform])
+                    .filter((a) => charLimit(a.platform))
                     .map((a) => {
-                      const left = CHAR_LIMITS[a.platform]! - fullTextFor(a.id).length;
+                      const left = charLimit(a.platform)! - fullTextFor(a.id).length;
                       const Icon = PlatformIcons[a.platform];
                       return (
                         <span
@@ -719,10 +737,10 @@ export function ComposerDialog({
                       {(onChange) => <MetaSettings platform={a.platform as 'facebook' | 'instagram'} accountId={a.id} accountLabel={label} onChange={onChange} />}
                     </ForAccount>
                   );
-                if (a.platform === 'tiktok' && media?.type === 'video')
+                if (a.platform === 'tiktok' && media)
                   return (
                     <ForAccount key={a.id} id={a.id} setMeta={setMeta}>
-                      {(onChange) => <TikTokSettings accountId={a.id} onChange={onChange} />}
+                      {(onChange) => <TikTokSettings accountId={a.id} photo={tiktokPhoto} onChange={onChange} />}
                     </ForAccount>
                   );
                 if (a.platform === 'youtube' && media?.type === 'video')
@@ -739,8 +757,8 @@ export function ComposerDialog({
                   );
                 return null;
               })}
-              {has('tiktok') && media?.type !== 'video' && (
-                <p className="rounded-xl bg-pastel-sun/60 px-4 py-3 text-sm">{t('TikTok only supports videos — add a video to post there.')}</p>
+              {tiktokAccounts.length > 0 && !media && (
+                <p className="rounded-xl bg-pastel-sun/60 px-4 py-3 text-sm">{t('TikTok needs a video or images — add some to post there.')}</p>
               )}
             </div>
           </div>
@@ -788,13 +806,13 @@ export function ComposerDialog({
         </div>
 
         {/* Footer */}
-        {tiktokAccounts.length > 0 && media?.type === 'video' && (
+        {tiktokAccounts.length > 0 && !!media && (
           <div className="border-t border-border/80 px-4 pt-3 sm:px-6">
             <TikTokConsent meta={tiktokMeta} />
           </div>
         )}
         <div
-          className={cn('flex flex-wrap items-center justify-between gap-3 px-6 py-4 max-sm:flex-col-reverse max-sm:items-stretch max-sm:gap-1 max-sm:px-4 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:pt-3', !(tiktokAccounts.length > 0 && media?.type === 'video') && 'border-t border-border/80')}
+          className={cn('flex flex-wrap items-center justify-between gap-3 px-6 py-4 max-sm:flex-col-reverse max-sm:items-stretch max-sm:gap-1 max-sm:px-4 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:pt-3', !(tiktokAccounts.length > 0 && !!media) && 'border-t border-border/80')}
           title={blockedReason}
         >
           {reviewing ? (
