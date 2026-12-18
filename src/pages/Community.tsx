@@ -569,9 +569,18 @@ export default function Community() {
     const one = (s: string, max: number) => s.replace(/\s+/g, ' ').slice(0, max);
     const threads = aiChannels.flatMap(({ pp, post }) => (aiComments?.[pp.id]?.comments ?? []).map((c) => ({ c, pp, post })));
     threads.sort((a, b) => new Date(b.c.created_at).getTime() - new Date(a.c.created_at).getTime());
+    // Commenters' names and @handles are never sent to the AI provider (Meta and other platforms'
+    // data terms): each person becomes "Commenter N", so repeat commenters can still be spotted.
+    const aliases = new Map<string, string>();
+    const alias = (author?: string | null) => {
+      if (!author) return 'someone';
+      if (!aliases.has(author)) aliases.set(author, `Commenter ${aliases.size + 1}`);
+      return aliases.get(author)!;
+    };
+    const clean = (s: string, max: number) => one(s, max).replace(/@[\w.]+/g, '@someone');
     const lines = threads.slice(0, 60).map(({ c, pp, post }) => {
-      const replies = c.replies.map((r) => `${r.own ? 'Reply from the account owner' : `Reply from ${r.author || 'someone'}`}: "${one(r.text, 200)}"`).join(' | ');
-      return `- ${PLATFORM_CONFIG[pp.platform].label}, on "${one(post.caption || 'Untitled post', 80)}", ${c.author || 'someone'} (${c.created_at.slice(0, 10)}${c.likes ? `, ${c.likes} likes` : ''}): "${one(c.text, 300)}"${c.own ? ' [written by the account owner]' : ''}${replies ? ` -> ${replies}` : ' -> no reply yet'}`;
+      const replies = c.replies.map((r) => `${r.own ? 'Reply from the account owner' : `Reply from ${alias(r.author)}`}: "${clean(r.text, 200)}"`).join(' | ');
+      return `- ${PLATFORM_CONFIG[pp.platform].label}, on "${one(post.caption || 'Untitled post', 80)}", ${c.own ? 'the account owner' : alias(c.author)} (${c.created_at.slice(0, 10)}${c.likes ? `, ${c.likes} likes` : ''}): "${clean(c.text, 300)}"${replies ? ` -> ${replies}` : ' -> no reply yet'}`;
     });
     const s = responseStats(threads.map(({ c, pp }) => ({ c, platform: pp.platform })), states);
     return [
