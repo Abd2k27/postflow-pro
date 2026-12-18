@@ -2,6 +2,8 @@
 
 export type TikTokPublishState =
   | { state: 'processing' }
+  /** Draft mode: TikTok delivered the post to the creator's inbox; they finish it in the app. */
+  | { state: 'inbox' }
   | { state: 'complete'; postId: string | null }
   | { state: 'failed'; reason: string };
 
@@ -43,7 +45,8 @@ export async function fetchTikTokPublishStatus(accessToken: string, publishId: s
     const reason = body.data?.fail_reason;
     return { state: 'failed', reason: FAIL_REASONS[reason] ?? (reason || 'TikTok could not publish the post') };
   }
-  // PROCESSING_UPLOAD, PROCESSING_DOWNLOAD (videos and photos pulled from our URL), SEND_TO_USER_INBOX
+  if (status === 'SEND_TO_USER_INBOX') return { state: 'inbox' };
+  // PROCESSING_UPLOAD, PROCESSING_DOWNLOAD (videos and photos pulled from our URL)
   return { state: 'processing' };
 }
 

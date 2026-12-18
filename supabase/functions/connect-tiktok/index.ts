@@ -42,7 +42,7 @@ serve(async (req) => {
       client_key: clientKey,
       // video.list (views, likes of published videos) only once TikTok approved it: TikTok
       // refuses the whole sign-in when it asks for a scope the app was not granted.
-      scope: `user.info.basic,video.publish${Deno.env.get('TIKTOK_VIDEO_LIST') === 'true' ? ',video.list' : ''}`,
+      scope: `user.info.basic,video.publish,video.upload${Deno.env.get('TIKTOK_VIDEO_LIST') === 'true' ? ',video.list' : ''}`,
       response_type: 'code',
       redirect_uri: redirectUri,
       state,

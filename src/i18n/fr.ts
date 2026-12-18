@@ -1108,4 +1108,14 @@ export const fr: Record<string, string> = {
   "Disclose post content": "Divulguer le contenu du post",
   "Turn on to disclose that this post promotes goods or services in exchange for something of value. You need to indicate if your content promotes yourself, a third party, or both.": "Activez pour indiquer que ce post fait la promotion de biens ou services en échange d'une contrepartie. Précisez si votre contenu vous promeut vous-même, un tiers, ou les deux.",
   "After publishing, it may take a few minutes for your photos to process and appear on your TikTok profile.": "Après la publication, vos photos peuvent mettre quelques minutes à être traitées avant d'apparaître sur votre profil TikTok.",
+  // TikTok drafts (pick the music in the TikTok app)
+  "How to post": "Mode de publication",
+  "Publish directly": "Publier directement",
+  "PostFlow Pro posts it for you": "PostFlow Pro le publie pour vous",
+  "Draft to pick the music": "Brouillon pour choisir la musique",
+  "Finish it in the TikTok app": "Vous le finalisez dans l’app TikTok",
+  "Your post goes to your TikTok inbox. Open TikTok, tap the notification, add a song from the TikTok library, choose who can see it and post. You get a reminder when it is ready.": "Votre post arrive dans votre boîte de réception TikTok. Ouvrez TikTok, touchez la notification, ajoutez un son de la bibliothèque TikTok, choisissez qui peut le voir et publiez. Vous recevez un rappel quand il est prêt.",
+  "TikTok: your draft is on its way to your TikTok inbox. Open TikTok to add a song and post it.": "TikTok : votre brouillon part dans votre boîte de réception TikTok. Ouvrez TikTok pour ajouter un son et le publier.",
+  "Your draft is in your TikTok inbox. Open TikTok, tap the notification, add a song and post it. This page updates once it is live.": "Votre brouillon est dans votre boîte de réception TikTok. Ouvrez TikTok, touchez la notification, ajoutez un son et publiez. Cette page se met à jour une fois le post en ligne.",
+  "Open TikTok": "Ouvrir TikTok",
 };

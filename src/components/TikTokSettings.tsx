@@ -6,7 +6,7 @@ import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTikTokCreatorInfo } from '@/hooks/useTikTokSettings';
 import { Skeleton } from '@/components/ui/skeleton';
-import { AlertCircle, Info, ExternalLink } from 'lucide-react';
+import { AlertCircle, Info, ExternalLink, Music2, Send } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -21,6 +21,8 @@ interface TikTokSettingsProps {
 }
 
 export interface TikTokMetadata {
+  /** direct: PostFlow publishes it. draft: sent to the creator's TikTok inbox to pick a song and post it from the app. */
+  post_mode?: 'direct' | 'draft';
   privacy_level?: string;
   allow_comments: boolean;
   allow_duet: boolean;
@@ -64,9 +66,23 @@ export function TikTokSettings({ onChange, accountId, photo = false }: TikTokSet
   const [privacyWarning, setPrivacyWarning] = useState<string | null>(null);
   const [autoAddMusic, setAutoAddMusic] = useState(false);
   const [title, setTitle] = useState('');
+  const [mode, setMode] = useState<'direct' | 'draft'>('direct');
+  const draft = mode === 'draft';
 
   useEffect(() => {
+    if (draft) {
+      // Drafts only carry the text: the creator sets everything else in the TikTok app
+      onChange({
+        post_mode: 'draft',
+        allow_comments: false,
+        allow_duet: false,
+        allow_stitch: false,
+        ...(photo ? { title: title.trim() || undefined } : {}),
+      });
+      return;
+    }
     onChange({
+      post_mode: 'direct',
       privacy_level: privacy,
       allow_comments: allowComments,
       allow_duet: !photo && allowDuet,
@@ -77,7 +93,7 @@ export function TikTokSettings({ onChange, accountId, photo = false }: TikTokSet
         brand_content: brandContent,
       } : undefined,
     });
-  }, [privacy, allowComments, allowDuet, allowStitch, isBranded, brandOrganic, brandContent, photo, autoAddMusic, title, onChange]);
+  }, [draft, privacy, allowComments, allowDuet, allowStitch, isBranded, brandOrganic, brandContent, photo, autoAddMusic, title, onChange]);
 
   const brandedContentActive = isBranded && brandContent;
 
@@ -161,6 +177,40 @@ export function TikTokSettings({ onChange, accountId, photo = false }: TikTokSet
            </p>
         )}
 
+        {/* Publish directly, or send a draft to the TikTok inbox to pick a song in the app */}
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('How to post')}>
+          {([
+            { value: 'direct', icon: Send, label: t('Publish directly'), hint: t('PostFlow Pro posts it for you') },
+            { value: 'draft', icon: Music2, label: t('Draft to pick the music'), hint: t('Finish it in the TikTok app') },
+          ] as const).map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={mode === o.value}
+              onClick={() => setMode(o.value)}
+              className={
+                mode === o.value
+                  ? 'flex items-start gap-2 rounded-lg border border-primary bg-background p-2.5 text-left ring-1 ring-primary'
+                  : 'flex items-start gap-2 rounded-lg border border-primary/15 bg-background/50 p-2.5 text-left hover:border-primary/40'
+              }
+            >
+              <o.icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <span className="min-w-0">
+                <span className="block text-xs font-semibold">{o.label}</span>
+                <span className="block text-[10px] text-muted-foreground">{o.hint}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+
+        {draft && (
+          <p className="flex gap-2 rounded bg-muted/50 p-2 text-[11px] text-muted-foreground">
+            <Info className="mt-0.5 h-3 w-3 shrink-0" />
+            {t('Your post goes to your TikTok inbox. Open TikTok, tap the notification, add a song from the TikTok library, choose who can see it and post. You get a reminder when it is ready.')}
+          </p>
+        )}
+
         {photo && (
           <div className="space-y-1.5">
             <Label htmlFor="tiktok_title" className="text-xs font-semibold">{t('Title (optional)')}</Label>
@@ -175,6 +225,8 @@ export function TikTokSettings({ onChange, accountId, photo = false }: TikTokSet
           </div>
         )}
 
+        {!draft && (
+          <>
         {/* Privacy Level */}
         <div className="space-y-2">
           <Label className="text-xs font-semibold">{t('Privacy Status (Mandatory)')}</Label>
@@ -329,13 +381,16 @@ export function TikTokSettings({ onChange, accountId, photo = false }: TikTokSet
           )}
         </div>
 
+          </>
+        )}
+
         {/* User awareness (guideline 5d) */}
-        <p className="flex gap-2 rounded bg-muted/50 p-2 text-[10px] text-muted-foreground">
+        {!draft && <p className="flex gap-2 rounded bg-muted/50 p-2 text-[10px] text-muted-foreground">
           <Info className="mt-0.5 h-3 w-3 shrink-0" />
           {photo
             ? t('After publishing, it may take a few minutes for your photos to process and appear on your TikTok profile.')
             : t('After publishing, it may take a few minutes for your video to process and appear on your TikTok profile.')}
-        </p>
+        </p>}
       </CardContent>
     </Card>
   );
