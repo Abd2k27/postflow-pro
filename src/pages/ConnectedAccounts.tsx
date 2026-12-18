@@ -90,8 +90,8 @@ export default function ConnectedAccounts() {
     <DashboardLayout>
       <div className="mx-auto max-w-4xl space-y-8">
         <div>
-          <h1 className="text-2xl font-semibold sm:text-3xl">{t('Channels')}</h1>
-          <p className="mt-1 text-muted-foreground">
+          <h1 className="text-xl font-semibold sm:text-2xl lg:text-3xl">{t('Channels')}</h1>
+          <p className="mt-1 text-sm text-muted-foreground sm:text-base">
             {can.manageChannels
               ? t('Connect the accounts PostFlow Pro will publish to.')
               : t('Only the owner and admins of this workspace can connect or disconnect channels.')}

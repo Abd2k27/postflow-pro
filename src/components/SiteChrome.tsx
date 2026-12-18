@@ -9,11 +9,11 @@ export function SiteHeader({ onHome = false }: { onHome?: boolean }) {
   const { t } = useTranslation();
   const anchor = (id: string) => (onHome ? `#${id}` : `/#${id}`);
   return (
-    <header className="sticky top-0 z-50 w-full bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-      <div className="container flex h-16 items-center justify-between">
-        <Link to="/" className="flex items-center gap-2.5">
-          <img src="/Postflow_Pro.png" alt={t('PostFlow Pro')} className="h-8 w-8 rounded-lg object-cover" />
-          <span className="whitespace-nowrap text-lg font-bold tracking-tight">{t('PostFlow Pro')}</span>
+    <header className="sticky top-0 z-50 w-full bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur supports-[backdrop-filter]:bg-background/70">
+      <div className="container flex h-16 items-center justify-between gap-2">
+        <Link to="/" className="flex min-w-0 items-center gap-2.5">
+          <img src="/Postflow_Pro.png" alt={t('PostFlow Pro')} className="h-8 w-8 shrink-0 rounded-lg object-cover" />
+          <span className="truncate text-lg font-bold tracking-tight">{t('PostFlow Pro')}</span>
         </Link>
         <nav className="hidden items-center gap-8 text-sm font-medium text-muted-foreground lg:flex">
           <a href={anchor('features')} className="transition-colors hover:text-foreground">{t('Features')}</a>
@@ -21,13 +21,16 @@ export function SiteHeader({ onHome = false }: { onHome?: boolean }) {
           <a href={anchor('pricing')} className="transition-colors hover:text-foreground">{t('Pricing')}</a>
           <a href={anchor('faq')} className="transition-colors hover:text-foreground">{t('FAQ')}</a>
         </nav>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <LanguageSwitcher />
           <Link to="/login" className="hidden sm:block">
             <Button variant="outline" size="sm">{t('Log in')}</Button>
           </Link>
           <Link to="/signup">
-            <Button size="sm">{t('Get started for free')}</Button>
+            <Button size="sm">
+              <span className="sm:hidden">{t('Sign up')}</span>
+              <span className="hidden sm:inline">{t('Get started for free')}</span>
+            </Button>
           </Link>
         </div>
       </div>

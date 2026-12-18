@@ -48,11 +48,11 @@ export default function Create() {
     <DashboardLayout>
       <div className="mx-auto max-w-7xl space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="flex items-center gap-2.5 text-2xl font-semibold sm:text-3xl">
-            {tab === 'feeds' ? <Rss className="h-6 w-6" /> : <Lightbulb className="h-6 w-6" />} {t('Create')}
+          <h1 className="flex items-center gap-2.5 text-xl font-semibold sm:text-2xl lg:text-3xl">
+            {tab === 'feeds' ? <Rss className="h-5 w-5 sm:h-6 sm:w-6" /> : <Lightbulb className="h-5 w-5 sm:h-6 sm:w-6" />} {t('Create')}
           </h1>
-          <div className="flex items-center gap-2">
-            {tab === 'ideas' && <TagPicker value={tagFilter} onChange={setTagFilter} label={t('Filter by tag')} />}
+          <div className="flex flex-wrap items-center gap-2">
+            {tab === 'ideas' && <TagPicker value={tagFilter} onChange={setTagFilter} label={t('Filter by tag')} iconOnlyOnMobile className="max-sm:h-9" />}
             {tab === 'ideas' && (
               <div className="flex rounded-full border border-border bg-card p-0.5">
                 {[
@@ -62,12 +62,14 @@ export default function Create() {
                   <button
                     key={v.id}
                     onClick={() => setParam('view', v.id)}
+                    aria-label={t(v.label)}
+                    title={t(v.label)}
                     className={cn(
-                      'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors',
+                      'flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-colors sm:py-1.5',
                       view === v.id ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'
                     )}
                   >
-                    <v.icon className="h-3.5 w-3.5" /> {t(v.label)}
+                    <v.icon className="h-3.5 w-3.5" /> <span className="hidden sm:inline">{t(v.label)}</span>
                   </button>
                 ))}
               </div>
@@ -76,9 +78,11 @@ export default function Create() {
               size="sm"
               variant="outline"
               onClick={() => setAiOpen(true)}
-              className="border-violet-200 dark:border-violet-500/30 bg-pastel-lilac text-violet-900 dark:text-violet-200 hover:bg-pastel-lilac/80"
+              className="border-violet-200 dark:border-violet-500/30 bg-pastel-lilac text-violet-900 dark:text-violet-200 hover:bg-pastel-lilac/80 max-sm:h-9 max-sm:w-9 max-sm:p-0"
+              aria-label={t('AI Assistant')}
+              title={t('AI Assistant')}
             >
-              <Sparkles className="h-4 w-4" /> {t('AI Assistant')}
+              <Sparkles className="h-4 w-4" /> <span className="hidden sm:inline">{t('AI Assistant')}</span>
             </Button>
             <Button size="sm" onClick={primary.onClick}>
               <Plus className="h-4 w-4" /> {primary.label}

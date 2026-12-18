@@ -37,12 +37,12 @@ function publishedAt(post: Post): Date | null {
 
 function Kpi({ label, value, icon: Icon, tone }: { label: string; value: string | number; icon: typeof Heart; tone: string }) {
   return (
-    <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-soft">
-      <span className={cn('flex h-9 w-9 items-center justify-center rounded-xl', tone)}>
+    <div className="min-w-0 rounded-2xl border border-border/80 bg-card p-3 shadow-soft sm:p-5">
+      <span className={cn('flex h-8 w-8 items-center justify-center rounded-xl sm:h-9 sm:w-9', tone)}>
         <Icon className="h-4 w-4" />
       </span>
-      <p className="mt-3 text-2xl font-semibold">{value}</p>
-      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="mt-2 truncate text-xl font-semibold sm:mt-3 sm:text-2xl">{value}</p>
+      <p className="text-xs leading-tight text-muted-foreground">{label}</p>
     </div>
   );
 }
@@ -55,7 +55,7 @@ function Bars({ rows }: { rows: { label: string; value: number; count: number }[
     <div className="space-y-2">
       {rows.map((r) => (
         <div key={r.label} className="flex items-center gap-3 text-xs">
-          <span className="w-36 shrink-0 text-muted-foreground">{r.label}</span>
+          <span className="w-24 shrink-0 truncate text-muted-foreground sm:w-36">{r.label}</span>
           <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted">
             <div
               className={cn('h-full rounded-full', r === best && r.value > 0 ? 'bg-primary' : 'bg-primary/40')}
@@ -189,8 +189,8 @@ export default function Insights() {
       <div className="mx-auto max-w-6xl space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="flex items-center gap-2.5 text-2xl font-semibold sm:text-3xl">
-              <BarChart3 className="h-6 w-6" /> {t('Insights')}
+            <h1 className="flex items-center gap-2.5 text-xl font-semibold sm:text-2xl lg:text-3xl">
+              <BarChart3 className="h-5 w-5 sm:h-6 sm:w-6" /> {t('Insights')}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               {stats.lastUpdate
@@ -242,14 +242,14 @@ export default function Insights() {
         )}
 
         {isLoading ? (
-          <div className="grid gap-4 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
             {[0, 1, 2, 3].map((i) => (
               <Skeleton key={i} className="h-32 rounded-2xl" />
             ))}
           </div>
         ) : (
           <>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
               <Kpi label={t('Posts published')} value={stats.published} icon={Send} tone="bg-pastel-sky text-sky-900 dark:text-sky-200" />
               <Kpi
                 label={t('Reach (accounts reached)')}
@@ -280,7 +280,7 @@ export default function Insights() {
               </div>
             ) : (
               <div className="grid gap-4 lg:grid-cols-2">
-                <section className="rounded-2xl border border-border/80 bg-card p-5 shadow-soft lg:col-span-2">
+                <section className="rounded-2xl border border-border/80 bg-card p-4 shadow-soft sm:p-5 lg:col-span-2">
                   <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold">
                     <Trophy className="h-4 w-4 text-muted-foreground" /> {t('Top posts')}
                   </h2>
@@ -316,7 +316,7 @@ export default function Insights() {
                   </div>
                 </section>
 
-                <section className="rounded-2xl border border-border/80 bg-card p-5 shadow-soft">
+                <section className="rounded-2xl border border-border/80 bg-card p-4 shadow-soft sm:p-5">
                   <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold">
                     <Clock className="h-4 w-4 text-muted-foreground" /> {t('Best days')}
                   </h2>
@@ -324,7 +324,7 @@ export default function Insights() {
                   <Bars rows={weekdayRows} />
                 </section>
 
-                <section className="rounded-2xl border border-border/80 bg-card p-5 shadow-soft">
+                <section className="rounded-2xl border border-border/80 bg-card p-4 shadow-soft sm:p-5">
                   <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold">
                     <Clock className="h-4 w-4 text-muted-foreground" /> {t('Best times')}
                   </h2>
@@ -332,7 +332,7 @@ export default function Insights() {
                   <Bars rows={partRows} />
                 </section>
 
-                <section className="rounded-2xl border border-border/80 bg-card p-5 shadow-soft lg:col-span-2">
+                <section className="rounded-2xl border border-border/80 bg-card p-4 shadow-soft sm:p-5 lg:col-span-2">
                   <h2 className="mb-4 text-sm font-semibold">{t('By channel')}</h2>
                   <div className="grid gap-3 sm:grid-cols-2">
                     {stats.byChannel.map((c) => {

@@ -392,7 +392,7 @@ function ListCard({ list, onOpen, nextPost, canEdit }: { list: Autolist; onOpen:
   const channels = (accounts ?? []).filter((a) => list.accountIds.includes(a.id));
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-border/80 bg-card p-5 shadow-soft">
+    <div className="flex flex-col gap-3 rounded-2xl border border-border/80 bg-card p-4 shadow-soft sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <button onClick={onOpen} className="min-w-0 text-left">
           <h3 className="truncate text-base font-semibold hover:underline">{list.name}</h3>
@@ -502,8 +502,8 @@ export default function Autolists() {
       <div className="mx-auto max-w-6xl space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="flex items-center gap-2.5 text-2xl font-semibold sm:text-3xl">
-              <Repeat className="h-6 w-6" /> {t('Autolists')}
+            <h1 className="flex items-center gap-2.5 text-xl font-semibold sm:text-2xl lg:text-3xl">
+              <Repeat className="h-5 w-5 sm:h-6 sm:w-6" /> {t('Autolists')}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">{t('Lists of posts that publish themselves on autopilot.')}</p>
           </div>
@@ -529,7 +529,7 @@ export default function Autolists() {
         ) : (
           <div className="grid gap-4 md:grid-cols-3">
             {benefits.map((b) => (
-              <div key={b.title} className="rounded-2xl border border-border/80 bg-card p-5 shadow-soft">
+              <div key={b.title} className="rounded-2xl border border-border/80 bg-card p-4 shadow-soft sm:p-5">
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-pastel-lilac">
                   <b.icon className="h-4 w-4" />
                 </span>

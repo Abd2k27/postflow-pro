@@ -121,19 +121,19 @@ export function WeeklyGoalsPanel({ posts, className }: { posts: Post[]; classNam
   const tracked = GOALS.filter((g) => (goals[g.id] ?? 0) > 0);
 
   return (
-    <section className={cn('rounded-2xl border border-border/80 bg-card p-5 shadow-soft', className)}>
-      <header className="mb-4 flex items-center justify-between">
+    <section className={cn('rounded-2xl border border-border/80 bg-card p-4 shadow-soft sm:p-5', className)}>
+      <header className="mb-3 flex items-center justify-between gap-2 sm:mb-4">
         <h2 className="flex items-center gap-2 text-sm font-semibold">
           <Target className="h-4 w-4 text-muted-foreground" /> {t('Weekly goals')}
         </h2>
-        <Button variant="ghost" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => setEditing(true)}>
-          <Pencil className="h-3 w-3" /> {t('Edit goals')}
+        <Button variant="ghost" size="sm" className="h-9 w-9 shrink-0 gap-1.5 p-0 text-xs sm:h-7 sm:w-auto sm:px-3" onClick={() => setEditing(true)} aria-label={t('Edit goals')} title={t('Edit goals')}>
+          <Pencil className="h-3.5 w-3.5 sm:h-3 sm:w-3" /> <span className="hidden sm:inline">{t('Edit goals')}</span>
         </Button>
       </header>
       {tracked.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('No goal yet. Set one to follow your progress each week.')}</p>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:gap-4 lg:grid-cols-4">
           {tracked.map((g) => {
             const target = goals[g.id]!;
             const value = progress[g.id];

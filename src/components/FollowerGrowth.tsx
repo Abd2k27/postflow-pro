@@ -15,7 +15,7 @@ export function FollowerGrowth({ growth, loading, range }: { growth: ChannelGrow
   const rangeStart = new Date(Date.now() - range * 86400_000).toISOString().slice(0, 10);
 
   return (
-    <section className="rounded-2xl border border-border/80 bg-card p-5 shadow-soft">
+    <section className="rounded-2xl border border-border/80 bg-card p-4 shadow-soft sm:p-5">
       <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold">
         <UserPlus className="h-4 w-4 text-muted-foreground" /> {t('Followers')}
       </h2>

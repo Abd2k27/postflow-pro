@@ -242,8 +242,8 @@ export default function ToPublish() {
     <DashboardLayout>
       <div className="mx-auto max-w-2xl space-y-5">
         <div>
-          <h1 className="text-2xl font-semibold sm:text-3xl">{t('To publish')}</h1>
-          <p className="mt-1 text-muted-foreground">
+          <h1 className="text-xl font-semibold sm:text-2xl lg:text-3xl">{t('To publish')}</h1>
+          <p className="mt-1 text-sm text-muted-foreground sm:text-base">
             {t('Posts for channels PostFlow Pro reminds you about. Publish them from your phone in a few taps, then mark them as published.')}
           </p>
         </div>

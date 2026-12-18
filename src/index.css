@@ -116,9 +116,26 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
+    /* No font inflation when an iPhone rotates to landscape */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  /* iOS zooms into any field under 16px when it gets focus: keep fields at 16px on phones */
+  @media (max-width: 767px) {
+    input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']),
+    textarea,
+    select,
+    [contenteditable='true'] {
+      font-size: 16px !important;
+    }
   }
   h1, h2, h3, h4, h5, h6 {
     @apply font-semibold tracking-tight;
+  }
+  /* A grid item never grows past its column because of long content (the cause of
+     sideways scrolling on phones, where most grids fall back to one auto column) */
+  .grid > * {
+    min-width: 0;
   }
   ::selection {
     background: hsl(var(--brand) / 0.18);
@@ -126,6 +143,13 @@
 }
 
 @layer utilities {
+  /* Rows that scroll sideways on phones, without a visible scrollbar */
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
   /* Gentle bobbing for the homepage app logos */
   .animate-float {
     animation: float 6s ease-in-out infinite;

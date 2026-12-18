@@ -72,11 +72,11 @@ function PostRow({
   const { timeFmt } = usePreferences();
   const { t } = useTranslation();
   return (
-    <div className="group flex items-start gap-4 rounded-2xl border border-border/80 bg-card p-4 shadow-soft transition hover:shadow-lift">
-      <span className="w-16 shrink-0 pt-0.5 text-sm font-semibold text-muted-foreground">
+    <div className="group flex items-start gap-3 rounded-2xl border border-border/80 bg-card p-3 shadow-soft transition hover:shadow-lift sm:gap-4 sm:p-4">
+      <span className="w-12 shrink-0 pt-0.5 text-xs font-semibold text-muted-foreground sm:w-16 sm:text-sm">
         {post.status === 'draft' ? t('Draft') : post.status === 'pending_approval' ? t('To approve') : format(postDate(post), timeFmt)}
       </span>
-      <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-muted">
+      <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-muted sm:h-14 sm:w-14">
         {post.media ? <MediaThumb media={post.media} className="h-full w-full" /> : null}
       </div>
       <button
@@ -93,7 +93,7 @@ function PostRow({
           {post.platformPosts.map((pp) => {
             const Icon = PlatformIcons[pp.platform];
             return (
-              <span key={pp.id ?? pp.platform} className="flex items-center gap-1.5" title={labelFor(pp)}>
+              <span key={pp.id ?? pp.platform} className="flex flex-wrap items-center gap-1.5" title={labelFor(pp)}>
                 <span className={cn('flex h-5 w-5 items-center justify-center rounded-full', PLATFORM_TILE[pp.platform])}>
                   <Icon className="h-2.5 w-2.5" />
                 </span>
@@ -104,7 +104,7 @@ function PostRow({
           })}
         </div>
       </button>
-      <div className="flex shrink-0 gap-1 opacity-60 transition group-hover:opacity-100">
+      <div className="-my-1 -mr-1 flex shrink-0 flex-col gap-0.5 transition sm:m-0 sm:flex-row sm:gap-1 sm:opacity-60 sm:group-hover:opacity-100">
         {editable ? (
           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openComposer({ post })} title={t('Edit')}>
             <Pencil className="h-4 w-4" />
@@ -143,9 +143,9 @@ function EmptySlot({ at }: { at: Date }) {
   return (
     <button
       onClick={() => openComposer({ scheduledAt: at })}
-      className="group flex w-full items-center gap-4 rounded-2xl border border-dashed border-border px-4 py-3 text-left transition hover:border-foreground/30 hover:bg-card"
+      className="group flex w-full items-center gap-3 rounded-2xl border border-dashed border-border px-3 py-3 text-left sm:gap-4 sm:px-4 transition hover:border-foreground/30 hover:bg-card"
     >
-      <span className="w-16 shrink-0 text-sm font-semibold text-muted-foreground">{format(at, timeFmt)}</span>
+      <span className="w-12 shrink-0 text-xs font-semibold text-muted-foreground sm:w-16 sm:text-sm">{format(at, timeFmt)}</span>
       <span className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground group-hover:text-foreground">
         <Plus className="h-4 w-4" /> {t('New')}
       </span>
@@ -290,10 +290,10 @@ export default function PostHistory() {
       <div className="mx-auto max-w-6xl space-y-6">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="flex items-center gap-2.5 text-2xl font-semibold sm:text-3xl">
-            <CalendarDays className="h-6 w-6" /> {t('Publish')}
+          <h1 className="flex items-center gap-2.5 text-xl font-semibold sm:text-2xl lg:text-3xl">
+            <CalendarDays className="h-5 w-5 sm:h-6 sm:w-6" /> {t('Publish')}
           </h1>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="flex rounded-full border border-border bg-card p-0.5">
               {[
                 { id: 'list', icon: List, label: 'List' },
@@ -302,12 +302,14 @@ export default function PostHistory() {
                 <button
                   key={v.id}
                   onClick={() => setParam('view', v.id)}
+                  aria-label={t(v.label)}
+                  title={t(v.label)}
                   className={cn(
-                    'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors',
+                    'flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-colors sm:py-1.5',
                     view === v.id ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'
                   )}
                 >
-                  <v.icon className="h-3.5 w-3.5" /> {t(v.label)}
+                  <v.icon className="h-3.5 w-3.5" /> <span className="hidden sm:inline">{t(v.label)}</span>
                 </button>
               ))}
             </div>
@@ -339,12 +341,12 @@ export default function PostHistory() {
           ) : (
             <span className="pb-2.5 text-sm font-semibold">{t('All posts')}</span>
           )}
-          <div className="flex flex-wrap items-center gap-1.5 pb-2">
-            <TagPicker value={tagFilter} onChange={setTagFilter} label={t('Tags')} className="h-7" />
+          <div className="scrollbar-none -mx-4 flex w-[calc(100%+2rem)] items-center gap-1.5 overflow-x-auto px-4 pb-2 sm:mx-0 sm:w-auto sm:flex-wrap sm:overflow-visible sm:px-0">
+            <TagPicker value={tagFilter} onChange={setTagFilter} label={t('Tags')} className="h-7 shrink-0" />
             <button
               onClick={() => setChannel('all')}
               className={cn(
-                'rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
+                'shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
                 channel === 'all' ? 'border-foreground bg-foreground text-background' : 'border-border text-muted-foreground hover:text-foreground'
               )}
             >
@@ -358,7 +360,7 @@ export default function PostHistory() {
                   onClick={() => setChannel(c.key)}
                   title={c.connected ? c.label : t('{{name}} · disconnected', { name: c.label })}
                   className={cn(
-                    'flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors',
+                    'flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors',
                     channel === c.key ? 'border-foreground bg-foreground text-background' : 'border-border text-muted-foreground hover:text-foreground',
                     !c.connected && channel !== c.key && 'border-dashed opacity-60'
                   )}

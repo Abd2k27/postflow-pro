@@ -395,18 +395,18 @@ export function ComposerDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[92vh] max-h-[860px] w-[96vw] max-w-6xl flex-col gap-0 overflow-hidden rounded-3xl p-0 [&>button]:hidden">
+      <DialogContent className="flex h-[92vh] max-h-[860px] w-[96vw] max-w-6xl flex-col gap-0 overflow-hidden rounded-3xl p-0 max-sm:h-[100dvh] max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:border-0 [&>button]:hidden">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-border/80 px-6 py-4">
-          <DialogTitle className="text-lg font-semibold">{editing ? t('Edit post') : t('Create post')}</DialogTitle>
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onOpenChange(false)} aria-label={t('Close')}>
+        <div className="flex items-center justify-between border-b border-border/80 px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-6 sm:py-4">
+          <DialogTitle className="text-base font-semibold sm:text-lg">{editing ? t('Edit post') : t('Create post')}</DialogTitle>
+          <Button variant="ghost" size="icon" className="-mr-2 h-11 w-11 sm:mr-0 sm:h-8 sm:w-8" onClick={() => onOpenChange(false)} aria-label={t('Close')}>
             <X className="h-4 w-4" />
           </Button>
         </div>
 
         <div className="grid min-h-0 flex-1 md:grid-cols-[minmax(0,1fr)_380px]">
           {/* Editor */}
-          <div className="min-h-0 space-y-5 overflow-y-auto p-6">
+          <div className="min-h-0 space-y-4 overflow-y-auto p-4 sm:space-y-5 sm:p-6">
             {/* Channels */}
             <div className="flex flex-wrap items-center gap-2">
               {connected.map((a) => {
@@ -485,7 +485,7 @@ export function ComposerDialog({
               />
               <div className="flex flex-wrap items-end gap-3 px-4 pb-4">
                 {mediaList.map((m, i) => (
-                  <div key={m.kind === 'asset' ? m.asset.id : m.url} className="relative h-28 w-28 overflow-hidden rounded-xl border border-border">
+                  <div key={m.kind === 'asset' ? m.asset.id : m.url} className="relative h-24 w-24 sm:h-28 sm:w-28 overflow-hidden rounded-xl border border-border">
                     {m.kind === 'asset' ? (
                       <MediaThumb media={m.asset} className="h-full w-full" />
                     ) : m.type === 'image' ? (
@@ -507,7 +507,7 @@ export function ComposerDialog({
                 ))}
                 {canAddMore && (
                   <>
-                    <label className="flex h-28 w-28 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border text-center text-[11px] text-muted-foreground transition hover:border-foreground/40 hover:text-foreground">
+                    <label className="flex h-24 w-24 sm:h-28 sm:w-28 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border text-center text-[11px] text-muted-foreground transition hover:border-foreground/40 hover:text-foreground">
                       <ImagePlus className="h-5 w-5" />
                       {mediaList.length ? t('Add an image') : t('Drag & drop or select a file')}
                       <input
@@ -523,7 +523,7 @@ export function ComposerDialog({
                     </label>
                     {(library?.length ?? 0) > 0 && (
                       <Popover>
-                        <PopoverTrigger className="flex h-28 w-28 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border text-[11px] text-muted-foreground transition hover:border-foreground/40 hover:text-foreground">
+                        <PopoverTrigger className="flex h-24 w-24 sm:h-28 sm:w-28 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border text-[11px] text-muted-foreground transition hover:border-foreground/40 hover:text-foreground">
                           <Images className="h-5 w-5" />
                           {t('From library')}
                         </PopoverTrigger>
@@ -548,7 +548,7 @@ export function ComposerDialog({
                     <button
                       type="button"
                       onClick={() => setStockOpen(true)}
-                      className="flex h-28 w-28 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border text-[11px] text-muted-foreground transition hover:border-foreground/40 hover:text-foreground"
+                      className="flex h-24 w-24 sm:h-28 sm:w-28 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border text-[11px] text-muted-foreground transition hover:border-foreground/40 hover:text-foreground"
                     >
                       <Camera className="h-5 w-5" />
                       {t('Free photos')}
@@ -789,12 +789,12 @@ export function ComposerDialog({
 
         {/* Footer */}
         {tiktokAccounts.length > 0 && media?.type === 'video' && (
-          <div className="border-t border-border/80 px-6 pt-3">
+          <div className="border-t border-border/80 px-4 pt-3 sm:px-6">
             <TikTokConsent meta={tiktokMeta} />
           </div>
         )}
         <div
-          className={cn('flex flex-wrap items-center justify-between gap-3 px-6 py-4', !(tiktokAccounts.length > 0 && media?.type === 'video') && 'border-t border-border/80')}
+          className={cn('flex flex-wrap items-center justify-between gap-3 px-6 py-4 max-sm:flex-col-reverse max-sm:items-stretch max-sm:gap-1 max-sm:px-4 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:pt-3', !(tiktokAccounts.length > 0 && media?.type === 'video') && 'border-t border-border/80')}
           title={blockedReason}
         >
           {reviewing ? (
@@ -816,28 +816,28 @@ export function ComposerDialog({
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} {t('Submit for approval')}
             </Button>
           ) : (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
             {mode === 'custom' && (
               <input
                 type="datetime-local"
                 value={customAt}
                 min={toLocalInput(new Date())}
                 onChange={(e) => setCustomAt(e.target.value)}
-                className="h-10 rounded-full border border-input bg-card px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
+                className="h-10 rounded-full border border-input bg-card px-4 text-sm outline-none focus:ring-2 focus:ring-ring max-sm:h-11 max-sm:w-full"
               />
             )}
-            <div className="flex">
+            <div className="flex max-sm:w-full">
               <Button
                 onClick={() => submit(mode)}
                 disabled={busy || connected.length === 0 || tiktokBlocked}
-                className="rounded-r-none pr-4"
+                className="rounded-r-none pr-4 max-sm:h-11 max-sm:min-w-0 max-sm:flex-1"
               >
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : mode === 'now' ? <Send className="h-4 w-4" /> : <CalendarClock className="h-4 w-4" />}
                 {primaryLabel}
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button className="rounded-l-none border-l border-primary-foreground/25 px-3" disabled={busy} aria-label={t('More scheduling options')}>
+                  <Button className="rounded-l-none border-l border-primary-foreground/25 px-3 max-sm:h-11 max-sm:px-4" disabled={busy} aria-label={t('More scheduling options')}>
                     <ChevronDown className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>

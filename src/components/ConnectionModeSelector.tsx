@@ -79,7 +79,7 @@ export function ConnectionModeSelector({
   return (
     <div
       className={cn(
-        'flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-soft transition-colors',
+        'flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-soft transition-colors sm:p-5',
         isConnected ? 'border-success/30' : 'border-border/70'
       )}
     >
@@ -103,12 +103,20 @@ export function ConnectionModeSelector({
             <Button
               size="sm"
               variant={isConnected ? 'outline' : 'default'}
-              className="shrink-0 gap-1.5"
+              className="shrink-0 gap-1.5 max-sm:h-9"
               disabled={!canAdd}
               onClick={() => onConnect(platform)}
+              aria-label={isConnected ? t('Add an account') : t('Connect')}
             >
               {isConnected ? <Plus className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
-              {isConnected ? t('Add an account') : t('Connect')}
+              {isConnected ? (
+                <>
+                  <span className="sm:hidden">{t('Add')}</span>
+                  <span className="hidden sm:inline">{t('Add an account')}</span>
+                </>
+              ) : (
+                t('Connect')
+              )}
             </Button>
           </span>
         )}
@@ -117,7 +125,7 @@ export function ConnectionModeSelector({
       {isConnected && (
         <ul className="divide-y divide-border/70 rounded-lg border border-border/70">
           {accounts.map((a) => (
-            <li key={a.id} className="flex items-center gap-3 px-3 py-2">
+            <li key={a.id} className="flex items-center gap-2 px-3 py-1.5 sm:gap-3 sm:py-2">
               {a.avatarUrl ? (
                 <img src={a.avatarUrl} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
               ) : (
@@ -132,21 +140,24 @@ export function ConnectionModeSelector({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-8 shrink-0 gap-1.5 text-muted-foreground"
+                  className="h-9 w-9 shrink-0 gap-1.5 p-0 text-muted-foreground sm:h-8 sm:w-auto sm:px-3 xl:w-8 xl:px-0 2xl:w-auto 2xl:px-3"
                   title={t('Sign in again to refresh access and permissions')}
+                  aria-label={t('Reconnect')}
                   onClick={() => onConnect(platform)}
                 >
-                  <RefreshCw className="h-3.5 w-3.5" /> <span className="hidden sm:inline">{t('Reconnect')}</span>
+                  <RefreshCw className="h-3.5 w-3.5" /> <span className="hidden sm:inline xl:hidden 2xl:inline">{t('Reconnect')}</span>
                 </Button>
               )}
               {canManage && (
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-8 shrink-0 gap-1.5 text-muted-foreground hover:text-destructive"
+                  className="h-9 w-9 shrink-0 gap-1.5 p-0 text-muted-foreground hover:text-destructive sm:h-8 sm:w-auto sm:px-3 xl:w-8 xl:px-0 2xl:w-auto 2xl:px-3"
                   onClick={() => onDisconnect(a)}
+                  title={t('Disconnect')}
+                  aria-label={t('Disconnect')}
                 >
-                  <Unlink className="h-3.5 w-3.5" /> {t('Disconnect')}
+                  <Unlink className="h-3.5 w-3.5" /> <span className="hidden sm:inline xl:hidden 2xl:inline">{t('Disconnect')}</span>
                 </Button>
               )}
             </li>

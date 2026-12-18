@@ -58,11 +58,11 @@ export function PostingScheduleEditor() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" className="gap-1.5">
-          <Clock className="h-4 w-4" /> {t('Posting times')}
+        <Button variant="ghost" size="sm" className="gap-1.5 max-sm:h-9 max-sm:w-9 max-sm:p-0" aria-label={t('Posting times')} title={t('Posting times')}>
+          <Clock className="h-4 w-4" /> <span className="hidden sm:inline">{t('Posting times')}</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 rounded-2xl p-4">
+      <PopoverContent align="end" className="w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl p-4">
         <p className="text-sm font-semibold">{t('Posting schedule')}</p>
         <p className="mt-0.5 text-xs text-muted-foreground">
           {t("“Add to queue” fills these slots in order. Times use your device's time zone.")}

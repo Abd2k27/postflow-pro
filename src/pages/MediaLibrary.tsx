@@ -21,8 +21,8 @@ export default function MediaLibrary() {
     try {
       await uploadMedia.mutateAsync(file);
       toast.success(t('Media uploaded'));
-    } catch (err: any) {
-      toast.error(err.message ?? t('Upload failed'));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('Upload failed'));
     }
   };
 
@@ -46,8 +46,8 @@ export default function MediaLibrary() {
     <DashboardLayout>
       <div className="mx-auto max-w-5xl space-y-6">
         <div>
-          <h1 className="text-2xl font-semibold sm:text-3xl">{t('Media Library')}</h1>
-          <p className="mt-1 text-muted-foreground">{t('Your uploaded images and videos')}</p>
+          <h1 className="text-xl font-semibold sm:text-2xl lg:text-3xl">{t('Media Library')}</h1>
+          <p className="mt-1 text-sm text-muted-foreground sm:text-base">{t('Your uploaded images and videos')}</p>
         </div>
 
         {/* Upload area */}
@@ -77,16 +77,16 @@ export default function MediaLibrary() {
 
         {/* Media grid */}
         {isLoading ? (
-          <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
             {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="aspect-square w-full" />)}
           </div>
         ) : assets && assets.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
             {assets.map((asset) => (
               <Card key={asset.id} className="group relative overflow-hidden">
                 <CardContent className="p-0">
                   <MediaThumb media={asset} className="aspect-square w-full" />
-                  <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity group-hover:opacity-100">
+                  <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity group-hover:opacity-100 [@media(hover:none)]:opacity-100">
                     <div className="flex w-full items-center justify-between p-3">
                       <div className="min-w-0">
                         <p className="truncate text-xs font-medium text-white">{asset.name}</p>

@@ -491,13 +491,13 @@ function TeamBar({
   ];
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex flex-wrap gap-1.5">
+      <div className="scrollbar-none -mx-4 flex w-[calc(100%+2rem)] gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:w-auto sm:flex-wrap sm:overflow-visible sm:px-0">
         {FILTERS.map((f) => (
           <button
             key={f.id}
             onClick={() => setFilter(f.id)}
             className={cn(
-              'flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
+              'flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
               filter === f.id ? 'border-foreground bg-foreground text-background' : 'border-border text-muted-foreground hover:text-foreground'
             )}
           >
@@ -506,16 +506,16 @@ function TeamBar({
           </button>
         ))}
       </div>
-      <div className="flex flex-wrap gap-2" title={t('Over the comments of your 20 latest posts')}>
+      <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap" title={t('Over the comments of your 20 latest posts')}>
         {tiles.map((k) => (
-          <div key={k.label} className="flex items-center gap-2.5 rounded-2xl border border-border/80 bg-card px-3 py-2 shadow-soft">
-            <span className={cn('flex h-7 w-7 items-center justify-center rounded-full', k.tone)}>
+          <div key={k.label} className="flex flex-col items-start gap-1.5 rounded-2xl border border-border/80 bg-card px-2.5 py-2 shadow-soft sm:flex-row sm:items-center sm:gap-2.5 sm:px-3" title={k.hint}>
+            <span className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-full', k.tone)}>
               <k.icon className="h-3.5 w-3.5" />
             </span>
-            <div>
-              <p className="text-[10px] text-muted-foreground">{k.label}</p>
+            <div className="min-w-0">
+              <p className="text-[10px] leading-tight text-muted-foreground">{k.label}</p>
               <p className="text-sm font-semibold leading-tight">
-                {k.value} <span className="text-[10px] font-normal text-muted-foreground">{k.hint}</span>
+                {k.value} <span className="hidden text-[10px] font-normal text-muted-foreground sm:inline">{k.hint}</span>
               </p>
             </div>
           </div>
@@ -604,10 +604,10 @@ export default function Community() {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto flex h-[calc(100vh-7rem)] max-w-7xl flex-col gap-5">
+      <div className="mx-auto flex max-w-7xl flex-col gap-4 sm:gap-5 md:h-[calc(100vh-7rem)]">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="flex items-center gap-2.5 text-2xl font-semibold sm:text-3xl">
-            <MessagesSquare className="h-6 w-6" /> {t('Community')}
+          <h1 className="flex items-center gap-2.5 text-xl font-semibold sm:text-2xl lg:text-3xl">
+            <MessagesSquare className="h-5 w-5 sm:h-6 sm:w-6" /> {t('Community')}
           </h1>
           {tab === 'comments' && (
             <div className="flex rounded-full border border-border bg-card p-0.5">
@@ -660,7 +660,7 @@ export default function Community() {
               </button>
             ))}
           </div>
-          <div className="flex gap-1.5 pb-2">
+          <div className="scrollbar-none -mx-4 flex w-[calc(100%+2rem)] gap-1.5 overflow-x-auto px-4 pb-2 sm:mx-0 sm:w-auto sm:flex-wrap sm:overflow-visible sm:px-0">
             {(['all', ...COMMUNITY_PLATFORMS] as const).map((p) => {
               const Icon = p === 'all' ? null : PlatformIcons[p];
               return (
@@ -668,7 +668,7 @@ export default function Community() {
                   key={p}
                   onClick={() => setChannel(p)}
                   className={cn(
-                    'flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
+                    'flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
                     channel === p ? 'border-foreground bg-foreground text-background' : 'border-border text-muted-foreground hover:text-foreground'
                   )}
                 >
@@ -683,7 +683,7 @@ export default function Community() {
           <TeamBar stats={stats} counts={counts} filter={filter} setFilter={setFilter} loading={!aiComments} />
         )}
 
-        <div className="min-h-0 flex-1 overflow-hidden rounded-3xl border border-border/80 bg-muted/40">
+        <div className="flex min-h-[24rem] flex-col overflow-hidden rounded-3xl border border-border/80 bg-muted/40 md:min-h-0 md:flex-1 [&>*]:flex-1">
           {isLoading ? (
             <Skeleton className="h-full w-full" />
           ) : tab === 'mentions' ? (
@@ -716,8 +716,8 @@ export default function Community() {
           ) : view === 'list' ? (
             <AllComments posts={sent} channel={channel} canReply={can.publish} filter={filter} />
           ) : (
-            <div className="grid h-full md:grid-cols-[300px_minmax(0,1fr)]">
-              <aside className="min-h-0 overflow-y-auto border-r border-border/80 p-2">
+            <div className="grid md:h-full md:grid-cols-[300px_minmax(0,1fr)]">
+              <aside className="max-h-56 overflow-y-auto border-b border-border/80 p-2 md:max-h-none md:min-h-0 md:border-b-0 md:border-r">
                 <p className="px-2 pb-2 pt-1 text-xs font-semibold text-muted-foreground">{t('Posts')} · {sent.length}</p>
                 {sent.map((p) => (
                   <PostItem key={p.id} post={p} active={active?.id === p.id} onClick={() => setActiveId(p.id)} />
@@ -737,7 +737,7 @@ export default function Community() {
                     </div>
                   </div>
                 )}
-                <div className="min-h-0 flex-1 overflow-y-auto">
+                <div className="md:min-h-0 md:flex-1 md:overflow-y-auto">
                   {active && <PostComments key={active.id} post={active} channel={channel} canReply={can.publish} filter={filter} />}
                 </div>
               </section>

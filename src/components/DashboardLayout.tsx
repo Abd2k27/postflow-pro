@@ -66,13 +66,13 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       <div className="app-shell flex min-h-screen w-full bg-background">
         <AppSidebar />
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="app-header sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border/70 bg-background/80 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+          <header className="app-header sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between gap-2 border-b border-border/70 bg-background/80 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] backdrop-blur supports-[backdrop-filter]:bg-background/70 sm:px-4">
             <div className="flex min-w-0 items-center gap-3">
-              <SidebarTrigger className="text-muted-foreground" />
+              <SidebarTrigger className="h-11 w-11 shrink-0 text-muted-foreground md:h-7 md:w-7" />
               {inTeamWorkspace && (
                 <button
                   onClick={() => navigate('/settings?section=team')}
-                  className="flex min-w-0 items-center gap-1.5 rounded-full bg-pastel-lilac px-3 py-1 text-xs font-semibold"
+                  className="flex min-h-9 min-w-0 items-center gap-1.5 rounded-full bg-pastel-lilac px-3 py-1 text-xs font-semibold"
                 >
                   <Users className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">{t('{{name}}’s workspace', { name: current.name })}</span>
@@ -80,8 +80,8 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               )}
             </div>
             <DropdownMenu>
-              <DropdownMenuTrigger className="flex items-center gap-2 rounded-full p-1 pr-3 text-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">
+              <DropdownMenuTrigger className="flex min-h-11 shrink-0 items-center gap-2 rounded-full p-1 text-sm sm:min-h-0 sm:pr-3 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent sm:h-7 sm:w-7 text-xs font-semibold text-accent-foreground">
                   {initials(profile?.displayName || user?.email)}
                 </span>
                 <span className="hidden max-w-[160px] truncate font-medium sm:inline">{name}</span>
@@ -138,7 +138,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               </DropdownMenuContent>
             </DropdownMenu>
           </header>
-          <main className="flex-1 overflow-auto px-4 py-8 sm:px-8">
+          <main className="min-w-0 flex-1 pb-[max(2rem,calc(env(safe-area-inset-bottom)+1.5rem))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-5 sm:px-8 sm:py-8">
             <div className="animate-fade-up">{children}</div>
           </main>
         </div>
