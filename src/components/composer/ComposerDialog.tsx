@@ -33,6 +33,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { PlatformIcons, PLATFORM_TILE } from '@/components/PlatformIcon';
+import { prepareSocialImage } from '@/lib/socialImage';
 import { TikTokConsent, TikTokSettings, type TikTokMetadata } from '@/components/TikTokSettings';
 import { YouTubeSettings, type YouTubeMetadata } from '@/components/YouTubeSettings';
 import { MetaSettings, type MetaMetadata } from '@/components/MetaSettings';
@@ -71,11 +72,11 @@ const CHAR_LIMITS: Partial<Record<Platform, number>> = {
   youtube: 5000,
 };
 
-/** TikTok photo posts: description up to 4000 characters, JPEG or WebP images of 20 MB at most. */
+/** TikTok photo posts: description up to 4000 characters. Photos are turned into 1080p JPEG before sending
+ *  (see prepareSocialImage); only animated GIFs and SVGs cannot be. */
 const TIKTOK_PHOTO_TEXT_MAX = 4000;
-const TIKTOK_PHOTO_MAX_BYTES = 20 * 1024 * 1024;
 const isTikTokPhotoFormat = (m: ComposerMedia) =>
-  m.kind === 'file' ? /^image\/(jpeg|webp)$/.test(m.file.type) : /\.(jpe?g|webp)(\?|$)/i.test(m.url);
+  m.kind === 'file' ? !/^image\/(gif|svg\+xml)$/.test(m.file.type) : !/\.(gif|svg)(\?|$)/i.test(m.url);
 
 /** Either a freshly picked file or an asset already in the library. */
 type ComposerMedia =
@@ -289,8 +290,7 @@ export function ComposerDialog({
       if (!media) return t('TikTok needs a video or images. Add some or unselect TikTok.');
       // A video is always alone (adding one replaces the images), so a TikTok post is never mixed.
       if (tiktokPhoto) {
-        if (!mediaList.every(isTikTokPhotoFormat)) return t('TikTok photo posts only support JPEG and WebP images.');
-        if (mediaList.some((m) => m.kind === 'file' && m.file.size > TIKTOK_PHOTO_MAX_BYTES)) return t('TikTok images cannot exceed 20 MB each.');
+        if (!mediaList.every(isTikTokPhotoFormat)) return t('TikTok photo posts do not support GIF or SVG images.');
       }
       if (info?.isError) return t('{{channel}}: TikTok cannot accept a post from this account right now. Please try again later.', { channel: name });
       if (info?.data?.daily_user_posting_limit?.remaining_posts === 0) return t('{{channel}}: TikTok daily posting limit reached. Try again tomorrow.', { channel: name });
@@ -330,7 +330,23 @@ export function ComposerDialog({
 
   const resolveMediaIds = async (): Promise<string[]> => {
     const ids: string[] = [];
-    for (const m of mediaList) ids.push(m.kind === 'asset' ? m.asset.id : (await uploadMedia.mutateAsync(m.file)).id);
+    for (const m of mediaList) {
+      if (m.kind === 'file') {
+        // New photos are scaled down to 1080p JPEG on upload
+        ids.push((await uploadMedia.mutateAsync(m.file)).id);
+        continue;
+      }
+      // Library photos added before that (full-size, PNG…): TikTok refuses them, so post a 1080p copy
+      if (tiktokAccounts.length && m.type === 'image') {
+        const blob = await fetch(m.asset.url).then((r) => r.blob()).catch(() => null);
+        const copy = blob && (await prepareSocialImage(blob, m.asset.name));
+        if (copy) {
+          ids.push((await uploadMedia.mutateAsync(copy)).id);
+          continue;
+        }
+      }
+      ids.push(m.asset.id);
+    }
     return ids;
   };
 
