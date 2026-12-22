@@ -1,12 +1,13 @@
-import { SUPPORT_EMAIL } from '@/lib/site';
+import { PUBLISHER_STATEMENT, SUPPORT_EMAIL } from '@/lib/site';
 import { countWords, LegalCallout, LegalSection, type LegalSectionContent, PublicLegalLayout } from '@/components/PublicLegalLayout';
 
-const lastUpdated = 'December 16, 2026';
+const lastUpdated = 'December 22, 2026';
 
 const sections: LegalSectionContent[] = [
   {
     title: '1. Scope of This Policy',
     paragraphs: [
+      `${PUBLISHER_STATEMENT} BIRIS TECH is the data controller for the personal information described in this Policy.`,
       'This Privacy Policy explains how PostFlow Pro collects, uses, stores, shares, and protects personal information when you access or use our website, application, integrations, and related services.',
       'This Policy applies to information we collect directly from you, automatically through your use of the Service, and from third-party platforms or providers that you choose to connect.',
     ],

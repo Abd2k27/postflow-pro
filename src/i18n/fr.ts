@@ -566,6 +566,7 @@ export const fr: Record<string, string> = {
   "Publishing": "Publication…",
   "Publishing to {{count}} channel(s)…": "Publication sur {{count}} réseau(x)…",
   "Publishing works with Facebook Pages you manage. For a personal profile, add it as a reminder channel below.": "La publication fonctionne avec les Pages Facebook que vous gérez. Pour un profil personnel, ajoutez-le comme canal en mode rappel plus bas.",
+  "PostFlow Pro is published by {{name}} ({{registration}}).": "PostFlow Pro est édité par {{name}} ({{registration}}).",
   "Questions about this document?": "Une question sur ce document ?",
   "Queue": "File d'attente",
   "Queue slots: {{times}}": "Créneaux : {{times}}",
