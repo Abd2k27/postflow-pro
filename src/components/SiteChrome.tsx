@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
-import { SUPPORT_EMAIL } from '@/lib/site';
+import { PUBLISHER, SUPPORT_EMAIL } from '@/lib/site';
 
 /** Public site header (homepage, legal pages, 404). On the homepage, links scroll to its sections. */
 export function SiteHeader({ onHome = false }: { onHome?: boolean }) {
@@ -72,8 +72,14 @@ export function SiteFooter({ onHome = false }: { onHome?: boolean }) {
           </div>
         </div>
       </div>
-      <div className="container border-t border-border/80 py-6 text-xs text-muted-foreground">
-        © {new Date().getFullYear()} PostFlow Pro. Facebook and Instagram are trademarks of Meta Platforms, Inc. TikTok is a trademark of ByteDance Ltd.
+      <div className="container space-y-2 border-t border-border/80 py-6 text-xs text-muted-foreground">
+        <p>
+          {t('PostFlow Pro is published by {{name}} ({{registration}}).', PUBLISHER)} {PUBLISHER.address}.{' '}
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-foreground">{SUPPORT_EMAIL}</a>
+        </p>
+        <p>
+          © {new Date().getFullYear()} PostFlow Pro. Facebook and Instagram are trademarks of Meta Platforms, Inc. TikTok is a trademark of ByteDance Ltd.
+        </p>
       </div>
     </footer>
   );

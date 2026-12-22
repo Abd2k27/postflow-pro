@@ -1,12 +1,13 @@
-import { SUPPORT_EMAIL } from '@/lib/site';
+import { PUBLISHER_STATEMENT, SUPPORT_EMAIL } from '@/lib/site';
 import { countWords, LegalCallout, LegalSection, type LegalSectionContent, PublicLegalLayout } from '@/components/PublicLegalLayout';
 
-const lastUpdated = 'December 16, 2026';
+const lastUpdated = 'December 22, 2026';
 
 const sections: LegalSectionContent[] = [
   {
     title: '1. Acceptance of These Terms',
     paragraphs: [
+      `${PUBLISHER_STATEMENT} In these Terms, "we", "us" and "our" refer to BIRIS TECH.`,
       'These Terms of Service govern your access to and use of PostFlow Pro, including our website, web application, integrations, APIs, and publishing tools, which we refer to collectively as the Service.',
       'By creating an account, accessing, or using the Service, you agree to be bound by these Terms. If you use the Service on behalf of a company or other organization, you represent that you have authority to bind that organization to these Terms.',
     ],
